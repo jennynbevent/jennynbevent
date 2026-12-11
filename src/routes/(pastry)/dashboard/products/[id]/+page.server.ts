@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
             };
 
             // Pour les champs de sélection, s'assurer qu'ils ont des options
-            if (field.type === 'single-select' || field.type === 'multi-select') {
+            if (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'quantity-tiers') {
                 normalizedField.options = (field as any).options || [
                     { label: '', price: 0 },
                     { label: '', price: 0 }

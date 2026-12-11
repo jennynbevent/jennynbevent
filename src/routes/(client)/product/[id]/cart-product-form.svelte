@@ -7,6 +7,8 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { OptionGroup } from '$lib/components';
+	import QuantityTiers from '$lib/components/ui/quantity-tiers.svelte';
+	import { tierOf } from '$lib/cart/options';
 	import { superForm } from 'sveltekit-superforms/client';
 	import { zodClient } from 'sveltekit-superforms/adapters';
 	import type { SuperValidated } from 'sveltekit-superforms';
@@ -20,7 +22,7 @@
 	export let customFields: Array<{
 		id: string;
 		label: string;
-		type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+		type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 		required: boolean;
 		options?: Array<{ label: string; price?: number }>;
 	}>;
@@ -63,7 +65,10 @@
 	$: showDeliveryOptions = !!product?.show_delivery_options;
 
 	$: totalPrice = (() => {
-		let total = Number(product.base_price) || 0;
+		// « Quantité avec prix dégressifs » choisie : elle remplace le prix de base
+		const qtyField = customFields.find((f) => f.type === 'quantity-tiers' && $formData.customization_data?.[f.id]);
+		const qtyTier = qtyField ? tierOf(qtyField.options?.find((o) => o.label === $formData.customization_data?.[qtyField.id]) || { label: '' }) : null;
+		let total = qtyTier ? qtyTier.total : Number(product.base_price) || 0;
 		customFields.forEach((field) => {
 			const v = $formData.customization_data?.[field.id];
 			if (field.type === 'single-select' && v) total += field.options?.find((o) => o.label === v)?.price || 0;
@@ -165,6 +170,14 @@
 										<Textarea {...attrs} id={field.id} placeholder="Votre réponse" required={field.required} rows={3} style="background-color: white;" bind:value={$formData.customization_data[field.id]} />
 									{:else if field.type === 'number'}
 										<Input {...attrs} id={field.id} type="number" step="1" placeholder="Votre réponse" required={field.required} style="background-color: white;" bind:value={$formData.customization_data[field.id]} />
+									{:else if field.type === 'quantity-tiers'}
+										<QuantityTiers
+											fieldId={field.id}
+											options={field.options || []}
+											selected={$formData.customization_data[field.id] || ''}
+											{buttonColor}
+											on:change={(e) => ($formData.customization_data[field.id] = e.detail.values)}
+										/>
 									{:else}
 										<OptionGroup
 											fieldId={field.id}

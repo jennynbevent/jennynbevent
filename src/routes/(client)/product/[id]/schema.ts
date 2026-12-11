@@ -4,7 +4,7 @@ import { createDynamicProductOrderSchema, createCartItemSchema } from '$lib/vali
 export interface CustomField {
 	id: string;
 	label: string;
-	type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+	type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 	required: boolean;
 	options?: Array<{ label: string; price?: number }>;
 }

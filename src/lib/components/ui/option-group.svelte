@@ -4,7 +4,7 @@
 	import StyledCheckbox from './styled-checkbox.svelte';
 
 	export let fieldId: string;
-	export let fieldType: 'single-select' | 'multi-select';
+	export let fieldType: 'single-select' | 'multi-select' | 'quantity-tiers';
 	export let options: Array<{ label: string; price?: number }>;
 	export let selectedValues: string | string[] = '';
 

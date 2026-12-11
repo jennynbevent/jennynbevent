@@ -76,7 +76,7 @@ export const createCustomOrderSchema = orderBaseSchema.omit({
 function createBaseOrderSchema(fields: Array<{
     id: string;
     label: string;
-    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
     options?: Array<{ label: string; price?: number }>;
 }>) {
@@ -97,7 +97,7 @@ function createBaseOrderSchema(fields: Array<{
 export function createDynamicCustomOrderSchema(fields: Array<{
     id: string;
     label: string;
-    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
     options?: Array<{ label: string; price?: number }>;
 }>) {
@@ -107,7 +107,7 @@ export function createDynamicCustomOrderSchema(fields: Array<{
 export function createDynamicProductOrderSchema(fields: Array<{
     id: string;
     label: string;
-    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
     options?: Array<{ label: string; price?: number }>;
 }>) {
@@ -128,7 +128,7 @@ export function createDynamicProductOrderSchema(fields: Array<{
 export function createCartItemSchema(fields: Array<{
     id: string;
     label: string;
-    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
     options?: Array<{ label: string; price?: number }>;
 }>) {

@@ -20,7 +20,8 @@ export const fieldTypeSchema = z.enum([
     'long-text',     // Ex: "Description des goûts"
     'number',        // Ex: "Nombre de personnes"
     'single-select', // Ex: "Couleur" avec options Rouge/Blanc/Noir
-    'multi-select'   // Ex: "Décorations" avec options multiples
+    'multi-select',  // Ex: "Décorations" avec options multiples
+    'quantity-tiers' // Quantité avec prix dégressifs : options = { label: quantité, price: prix à l'unité }
 ]);
 
 // ===== 2. OPTIONS AVEC PRIX =====
@@ -87,7 +88,7 @@ export const formSchema = z.discriminatedUnion('is_custom_form', [
 export function createDynamicCustomizationSchema(fields: Array<{
     id: string;
     label: string;
-    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+    type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
     options?: Array<{ label: string; price?: number }>;
 }>) {
@@ -132,6 +133,7 @@ export function createDynamicCustomizationSchema(fields: Array<{
                 break;
 
             case 'single-select':
+            case 'quantity-tiers':
                 validator = z.string();
                 if (field.required) {
                     validator = validator.min(1, `${field.label} est requis`);

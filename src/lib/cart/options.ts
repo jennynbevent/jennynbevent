@@ -3,7 +3,7 @@
 export type CustomField = {
 	id: string;
 	label: string;
-	type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select';
+	type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 	required?: boolean;
 	options?: Array<{ label: string; price?: number }>;
 };
@@ -21,6 +21,21 @@ export function buildSelectedOptions(customFields: CustomField[], customizationD
 			const option = field.options.find((opt) => opt.label === value);
 			if (option)
 				selectedOptions[key] = { value: option.label, type: field.type, price: option.price || 0, fieldId, fieldType: field.type };
+		} else if (field.type === 'quantity-tiers' && Array.isArray(field.options)) {
+			// Quantité avec prix dégressifs : le prix de l'article = quantité × prix à l'unité
+			const option = field.options.find((opt) => opt.label === value);
+			const tier = option ? tierOf(option) : null;
+			if (tier)
+				selectedOptions[key] = {
+					value: `${tier.quantity} (à ${formatEuro(tier.unitPrice)} l'unité)`,
+					type: 'short-text',
+					price: tier.total,
+					fieldId,
+					fieldType: 'quantity-tiers',
+					replacesBase: true,
+					quantity: tier.quantity,
+					unitPrice: tier.unitPrice,
+				};
 		} else if (field.type === 'multi-select' && Array.isArray(value) && Array.isArray(field.options)) {
 			const values = value
 				.map((label: string) => {
@@ -42,7 +57,9 @@ export function buildSelectedOptions(customFields: CustomField[], customizationD
 }
 
 export function totalWithOptions(basePrice: number, selectedOptions: Record<string, any>) {
-	let total = Number(basePrice) || 0;
+	// Si une « Quantité avec prix dégressifs » est choisie, elle remplace le prix de base
+	const replaced = Object.values(selectedOptions || {}).some((v: any) => v?.replacesBase);
+	let total = replaced ? 0 : Number(basePrice) || 0;
 	Object.values(selectedOptions).forEach((v: any) => {
 		total += Number(v?.price) || 0;
 	});
@@ -62,3 +79,24 @@ export function optionLines(selectedOptions: Record<string, any>): string[] {
 
 export const REMISE_EMAIL = 'Par e-mail (fichier à imprimer, sous 48 h)';
 export const REMISE_RETRAIT = 'Retrait à Andrésy (78)';
+
+/** Palier de quantité : { label: "20", price: 3.1 } → 20 × 3,10 € */
+export function tierOf(option: { label: string; price?: number }) {
+	const quantity = parseInt(String(option.label).replace(/\s/g, ''), 10);
+	const unitPrice = Number(option.price) || 0;
+	if (!Number.isFinite(quantity) || quantity <= 0 || unitPrice < 0) return null;
+	return { quantity, unitPrice, total: Math.round(quantity * unitPrice * 100) / 100 };
+}
+
+/** Remise d'un palier par rapport au prix à l'unité du plus petit palier (en %, arrondi) */
+export function tierDiscounts(options: Array<{ label: string; price?: number }>) {
+	const tiers = options.map(tierOf);
+	const valid = tiers.filter(Boolean) as Array<{ quantity: number; unitPrice: number; total: number }>;
+	if (!valid.length) return tiers.map(() => 0);
+	const ref = valid.reduce((a, b) => (b.quantity < a.quantity ? b : a)).unitPrice;
+	return tiers.map((t) => (t && ref > 0 && t.unitPrice < ref ? Math.round((1 - t.unitPrice / ref) * 100) : 0));
+}
+
+export function formatEuro(n: number) {
+	return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+}
