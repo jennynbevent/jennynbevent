@@ -1,12 +1,11 @@
 <script lang="ts">
 	import CartButton from '$lib/components/client/cart-button.svelte';
 	import { availabilityBadge } from '$lib/utils/availability';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { Search, Cake, ArrowLeft, Instagram } from 'lucide-svelte';
-	import { ClientFooter } from '$lib/components';
-	import { HOME_DEFAULTS, type HomeSettings } from '$lib/utils/home-settings';
+	import { Search, Cake, ArrowLeft, Instagram, Globe, ArrowRight } from 'lucide-svelte';
+		import { HOME_DEFAULTS, type HomeSettings } from '$lib/utils/home-settings';
 	import { Menu, X } from 'lucide-svelte';
 
 	$: ({ shop, categories, products, faqs, isShopActive, notFound } =
@@ -31,7 +30,7 @@
 	$: ({ customizations } = $page.data);
 	$: customStyles = {
 		// Fond rose pâle de la page d'accueil (sauf si une autre couleur que le blanc/gris par défaut est choisie)
-		background: customizations?.background_color || '#fafafa',
+		background: !customizations?.background_color || ['#fafafa', '#ffffff', '#fff'].includes(String(customizations.background_color).toLowerCase()) ? '#fbf5f7' : customizations.background_color,
 		backgroundImage: customizations?.background_image_url
 			? `url(${customizations.background_image_url})`
 			: 'none',
@@ -101,8 +100,33 @@
 	// Textes et images d'accueil fixés dans le code (HOME_DEFAULTS) ; images = 1re photo des 3 premières catégories
 	const home: HomeSettings = HOME_DEFAULTS;
 	$: PINK = customizations?.button_color || '#BC90A5';
-	const HERO_IMAGE = '/images/accueil-hero.jpg';
-	const HERO_IMAGE_MOBILE = '/images/accueil-hero-mobile.jpg';
+	// Grande image d'accueil : photos à faire défiler (aquarelle rose)
+	// Ordre : gâteau, panneau Mehendi (photo de l'article), miroir, plan de table QR code rose
+	$: mehendiImage = ((products ?? []) as Product[]).find((p) => /mehendi/i.test(p.name) && p.image_url)?.image_url;
+	$: heroSlides = [
+		'/images/accueil/1-gateau.jpg',
+		...(mehendiImage ? [mehendiImage] : []),
+		'/images/accueil/2-miroir.jpg',
+		'/images/accueil/5-plan-de-table.jpg'
+	];
+	let slider: HTMLDivElement;
+	let slideIndex = 0;
+	let autoTimer: ReturnType<typeof setInterval> | undefined;
+	function onSlide() {
+		if (slider) slideIndex = Math.round(slider.scrollLeft / slider.clientWidth);
+	}
+	function goSlide(i: number) {
+		if (slider) slider.scrollTo({ left: i * slider.clientWidth, behavior: 'smooth' });
+	}
+	function stopAuto() {
+		if (autoTimer) clearInterval(autoTimer);
+		autoTimer = undefined;
+	}
+	onMount(() => {
+		autoTimer = setInterval(() => goSlide((slideIndex + 1) % heroSlides.length), 5000);
+	});
+	onDestroy(stopAuto);
+	$: washStyle = `background-color: ${PINK}26; background-image: radial-gradient(circle at 88% 12%, rgba(255,255,255,.9) 0, transparent 38%), radial-gradient(circle at 70% 90%, ${PINK}40 0, transparent 45%), radial-gradient(circle at 100% 60%, ${PINK}33 0, transparent 40%);`;
 	// Collection « Nos univers » : la 1re photo de chaque catégorie
 	$: collectionTiles = sections
 		.filter((sec) => sec.id !== 'autres')
@@ -283,18 +307,24 @@
 			</main>
 		{:else}
 			<!-- ACCUEIL -->
-			<!-- Grande photo arrondie + carte « Sublimez chaque instant » -->
+			<!-- Grande image aquarelle : photos à faire glisser + carte « Sublimez chaque instant » -->
 			<section class="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 md:pt-10">
-				<div class="hero relative overflow-hidden rounded-[20px] md:rounded-[28px]">
-					<picture>
-						<source media="(max-width: 767px)" srcset={HERO_IMAGE_MOBILE} />
-						<img src={HERO_IMAGE} alt="" class="absolute inset-0 h-full w-full object-cover" style="object-position: center 35%;" />
-					</picture>
-					<div class="hero-card absolute rounded-[20px] p-6 md:p-12">
+				<div class="aqua relative overflow-hidden rounded-[24px] md:rounded-[30px]" style={washStyle}>
+					<div class="slides no-scrollbar" bind:this={slider} on:scroll={onSlide} on:touchstart={stopAuto} on:mousedown={stopAuto}>
+						{#each heroSlides as src, i}
+							<div class="slide"><img {src} alt="" loading={i === 0 ? 'eager' : 'lazy'} class="h-full w-full object-cover" /></div>
+						{/each}
+					</div>
+					<div class="hero-card rounded-[24px] px-6 py-8 text-center md:px-10 md:py-11">
 						<p class="text-[12px] tracking-[0.28em]" style="color: {PINK};">JNB EVENT</p>
-						<h1 class="playfair mt-3 text-[32px] leading-[1.08] md:text-[52px]">Sublimez <i style="color: {PINK};">chaque instant</i></h1>
-						<p class="mt-3 text-[15px] leading-relaxed text-neutral-600 md:mt-4 md:text-[17px]">Panneaux, plans de table, papeterie… et bien plus encore.</p>
-						<a href="#creations" class="mt-5 inline-block rounded-full px-8 py-3.5 text-[12.5px] uppercase tracking-[0.2em] text-white md:mt-7" style="background-color: {PINK};">Voir le catalogue</a>
+						<h1 class="playfair mt-3 text-[32px] leading-[1.08] md:text-[46px]">Sublimez <i style="color: {PINK};">chaque instant</i></h1>
+						<p class="mt-3 text-[14.5px] leading-relaxed text-neutral-600 md:mt-4 md:text-[15.5px]">Panneaux, plans de table, papeterie… et bien plus encore.</p>
+						<a href="#creations" class="mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-[15px] text-white md:mt-7" style="background-color: {PINK};">Voir la collection <ArrowRight class="h-4 w-4" /></a>
+					</div>
+					<div class="dots">
+						{#each heroSlides as _, i}
+							<button type="button" aria-label="Photo {i + 1}" on:click={() => { stopAuto(); goSlide(i); }} class="h-2 w-2 rounded-full border transition" style="border-color: {PINK}; background-color: {i === slideIndex ? PINK : 'rgba(255,255,255,.8)'};"></button>
+						{/each}
 					</div>
 				</div>
 			</section>
@@ -303,7 +333,7 @@
 			{#if collectionTiles.length}
 				<section class="mx-auto w-full pt-14 md:max-w-6xl md:px-6 md:pt-20">
 					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Collection</h2>
-					<p class="serif mt-1 text-center text-[26px] md:text-[32px]">Nos univers</p>
+					<p class="serif mt-1 text-center text-[26px] md:text-[32px]" style="color: {PINK};">Nos univers</p>
 					<div class="no-scrollbar mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mt-10 md:scroll-px-0 md:gap-4 md:px-0">
 						{#each collectionTiles as tile}
 							<a href={tile.href} class="group relative block aspect-[3/4] w-[72%] flex-none snap-start overflow-hidden md:w-[calc((100%-2rem)/3.15)]">
@@ -350,22 +380,41 @@
 				{/each}
 
 				{#if contactHref}
-					<section class="mt-4 rounded-2xl px-6 py-10 text-center" style={`background-color: ${customizations?.button_color || '#BC90A5'}1A;`}>
+					<section class="mt-4 rounded-2xl px-6 py-12 text-center" style={washStyle}>
 						<h2 class="serif text-[32px] font-medium md:text-[38px]">Une idée sur mesure ?</h2>
 						<p class="mx-auto mt-2 max-w-md text-neutral-600">Panneau photo, création personnalisée… Racontez-nous votre événement, on vous répond rapidement.</p>
-						<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="mt-5 inline-block rounded-full px-8 py-3.5 text-[12.5px] uppercase tracking-[0.2em] text-white" style="background-color: {PINK};">
-							Nous contacter
+						<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-[15px] text-white" style="background-color: {PINK};">
+							Nous contacter <ArrowRight class="h-4 w-4" />
 						</a>
 					</section>
 				{/if}
 			</main>
 		{/if}
 
-		<div class="px-5 py-10 text-center text-white" style="background-color: {PINK};">
-			<p class="serif text-[26px] uppercase" style="letter-spacing: 0.2em;">{shop.name}</p>
-			<p class="mt-2 text-[11px] tracking-[0.15em] opacity-80">Créations personnalisées pour vos événements · Andrésy (78)</p>
-		</div>
-		<ClientFooter {customizations} shopSlug={undefined} hasPolicies={$page.data.hasPolicies} />
+		<footer class="mt-auto">
+			<div class="px-5 py-10 text-center text-white" style="background-color: {PINK};">
+				<p class="serif text-[26px] uppercase md:text-[30px]" style="letter-spacing: 0.24em;">{shop.name}</p>
+				<p class="serif mt-1 text-[16px] italic opacity-90 md:text-[18px]">Créations personnalisées pour vos événements · Andrésy (78)</p>
+				<div class="mt-4 flex justify-center gap-3">
+					{#if shop.instagram}
+						<a href="https://instagram.com/{shop.instagram.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="Instagram"><Instagram class="h-5 w-5" /></a>
+					{/if}
+					{#if shop.tiktok}
+						<a href="https://www.tiktok.com/@{shop.tiktok.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="TikTok">
+							<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" /><path d="M14 3c.4 2.6 2.2 4.4 5 4.6" /></svg>
+						</a>
+					{/if}
+					{#if shop.website}
+						<a href={shop.website.startsWith('http') ? shop.website : `https://${shop.website}`} target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="Site"><Globe class="h-5 w-5" /></a>
+					{/if}
+				</div>
+			</div>
+			<nav class="flex flex-wrap justify-center gap-x-7 gap-y-2 px-4 py-5 text-[13px] text-neutral-600">
+				{#if $page.data.hasPolicies}<a href="/policies" class="hover:underline">Conditions de vente</a>{/if}
+				{#if faqs && faqs.length > 0}<a href="/faq" class="hover:underline">FAQ</a>{/if}
+				{#if contactHref}<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="hover:underline">Contact</a>{/if}
+			</nav>
+		</footer>
 	</div>
 {/if}
 
@@ -378,31 +427,71 @@
 		font-family: 'Playfair Display', Georgia, serif;
 		font-weight: 400;
 	}
-	.hero {
-		height: 600px;
+	.aqua {
+		padding-bottom: 18px;
+	}
+	.slides {
+		display: flex;
+		height: 330px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		-webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+		mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+	}
+	.slide {
+		flex: 0 0 100%;
+		scroll-snap-align: start;
 	}
 	.hero-card {
-		left: 14px;
-		right: 14px;
-		bottom: 14px;
-		background: rgba(250, 250, 250, 0.94);
+		position: relative;
+		margin: -96px 14px 0;
+		background: rgba(255, 255, 255, 0.78);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		box-shadow: 0 18px 45px rgba(120, 70, 90, 0.1);
+	}
+	.dots {
+		display: flex;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 16px;
+	}
+	@media (min-width: 768px) {
+		.aqua {
+			height: 600px;
+			padding-bottom: 0;
+		}
+		.slides {
+			position: absolute;
+			left: 0;
+			top: 0;
+			bottom: 0;
+			width: 64%;
+			height: auto;
+			-webkit-mask-image: linear-gradient(90deg, #000 62%, transparent 98%);
+			mask-image: linear-gradient(90deg, #000 62%, transparent 98%);
+		}
+		.hero-card {
+			position: absolute;
+			right: 56px;
+			top: 50%;
+			transform: translateY(-50%);
+			margin: 0;
+			width: 440px;
+		}
+		.dots {
+			position: absolute;
+			left: 0;
+			width: 64%;
+			bottom: 22px;
+			margin: 0;
+		}
 	}
 	.pill {
 		background: rgba(240, 236, 236, 0.85);
 		backdrop-filter: blur(6px);
 		-webkit-backdrop-filter: blur(6px);
 		color: #2e2427;
-	}
-	@media (min-width: 768px) {
-		.hero {
-			height: 640px;
-		}
-		.hero-card {
-			left: auto;
-			right: 48px;
-			bottom: 48px;
-			max-width: 500px;
-		}
 	}
 	.no-scrollbar {
 		scrollbar-width: none;
