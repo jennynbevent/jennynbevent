@@ -259,18 +259,12 @@
 				{#each sections as sec (sec.id)}
 					<a href={categoryHref(sec.id)} class="hover:underline hover:underline-offset-4">{sec.name}</a>
 				{/each}
-				{#if contactHref}<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="hover:underline hover:underline-offset-4">Contact</a>{/if}
-				{#if faqs && faqs.length > 0}<a href="/faq" class="hover:underline hover:underline-offset-4">FAQ</a>{/if}
 			</nav>
 			{#if menuOpen}
 				<nav class="flex flex-col border-t px-6 py-3 text-[15px] md:hidden" style="border-color: rgba(0,0,0,0.08);">
 					{#each sections as sec (sec.id)}
 						<a href={categoryHref(sec.id)} on:click={() => (menuOpen = false)} class="py-2.5">{sec.name}</a>
 					{/each}
-					{#if faqs && faqs.length > 0}<a href="/faq" class="py-2.5">FAQ</a>{/if}
-					{#if contactHref}
-						<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="py-2.5">Contact</a>
-					{/if}
 				</nav>
 			{/if}
 		</header>
