@@ -30,6 +30,7 @@
 
 	$: ({ customizations } = $page.data);
 	$: customStyles = {
+		// Fond rose pâle de la page d'accueil (sauf si une autre couleur que le blanc/gris par défaut est choisie)
 		background: customizations?.background_color || '#fafafa',
 		backgroundImage: customizations?.background_image_url
 			? `url(${customizations.background_image_url})`
@@ -99,35 +100,14 @@
 	// Réglages de la page d'accueil (textes + 3 images « Nos univers »)
 	// Textes et images d'accueil fixés dans le code (HOME_DEFAULTS) ; images = 1re photo des 3 premières catégories
 	const home: HomeSettings = HOME_DEFAULTS;
-	$: universTiles = (() => {
-		const withImage = (products as Product[]).filter((p) => p.image_url);
-		const secs = sections.filter((sec) => sec.id !== 'autres');
-		const used = new Set<string>();
-		const out: { href: string; label: string; image: string }[] = [];
-		for (const t of home.tiles ?? []) {
-			const sec = secs.find((x) => x.id === t.category_id);
-			if (!sec) {
-				const solo = withImage.find((p) => p.id === t.product_id);
-				if (solo?.image_url) out.push({ href: '#creations', label: solo.name, image: solo.image_url });
-				continue;
-			}
-			// Une même catégorie peut revenir si chaque image a sa propre photo
-			if (!t.image_url && used.has(sec.id)) continue;
-			const prod = withImage.find((p) => p.id === t.product_id) ?? sec.items.find((p) => p.image_url);
-			const image = t.image_url || prod?.image_url;
-			if (image) {
-				out.push({ href: categoryHref(sec.id), label: sec.name, image });
-				used.add(sec.id);
-			}
-		}
-		for (const sec of secs) {
-			if (out.length >= 3) break;
-			if (used.has(sec.id)) continue;
-			const prod = sec.items.find((p) => p.image_url);
-			if (prod?.image_url) out.push({ href: categoryHref(sec.id), label: sec.name, image: prod.image_url });
-		}
-		return out.slice(0, 3);
-	})();
+	$: PINK = customizations?.button_color || '#BC90A5';
+	const HERO_IMAGE = '/images/accueil-hero.jpg';
+	const HERO_IMAGE_MOBILE = '/images/accueil-hero-mobile.jpg';
+	// Collection « Nos univers » : la 1re photo de chaque catégorie
+	$: collectionTiles = sections
+		.filter((sec) => sec.id !== 'autres')
+		.map((sec) => ({ href: categoryHref(sec.id), label: sec.name, image: sec.items.find((p) => p.image_url)?.image_url || '' }))
+		.filter((t) => t.image);
 	let menuOpen = false;
 
 	function categoryHref(id: string) {
@@ -180,7 +160,7 @@
 		<meta name="twitter:image" content={ogImageUrl} />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Playfair+Display:ital@0;1&display=swap"
 			rel="stylesheet"
 		/>
 	{/if}
@@ -219,7 +199,7 @@
 	>
 		<!-- BANDE DU HAUT -->
 		{#if home.banner}
-			<div class="px-3 py-2 text-center text-[10px] uppercase tracking-[0.08em] text-white sm:text-xs sm:tracking-[0.12em]" style="background-color: #7A4F60;">
+			<div class="overflow-hidden whitespace-nowrap px-2 py-2 text-center text-[clamp(7.5px,2.35vw,10px)] uppercase tracking-[0.05em] text-white sm:text-xs sm:tracking-[0.12em]" style="background-color: {PINK};">
 				{home.banner}
 			</div>
 		{/if}
@@ -233,14 +213,14 @@
 			{:else}
 				<button
 					type="button"
-					class="absolute left-3 top-[42px] z-10 rounded-full p-2 md:hidden"
+					class="absolute left-3 top-[14px] z-10 rounded-full p-2 md:hidden"
 					on:click={() => (menuOpen = !menuOpen)}
 					aria-label="Menu"
 				>
 					{#if menuOpen}<X class="h-6 w-6" />{:else}<Menu class="h-6 w-6" />{/if}
 				</button>
 			{/if}
-			<div class="absolute right-3 top-[42px] z-10 flex items-center md:right-6 md:top-8">
+			<div class="absolute right-3 top-[14px] z-10 flex items-center md:right-10 md:top-7">
 				{#if shop.instagram}
 					<a href="https://instagram.com/{shop.instagram.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-black/5" style={customStyles.iconStyle} title="Instagram">
 						<Instagram class="h-5 w-5" />
@@ -248,13 +228,10 @@
 				{/if}
 				<CartButton style={customStyles.iconStyle} />
 			</div>
-			<a href={showBackButton ? '/?from=app' : '/'} class="flex flex-col items-center pb-4 pt-4 md:pb-0 md:pt-6">
-				<span class="h-12 w-12 overflow-hidden rounded-full bg-white p-1 shadow-sm md:h-[70px] md:w-[70px]">
-					<img src={shop.logo_url || '/images/logo_jennynbevent.jpg'} alt="" class="h-full w-full object-contain" />
-				</span>
-				<span class="serif mt-1.5 text-[22px] uppercase tracking-[0.18em] md:text-[30px]">{shop.name}</span>
+			<a href={showBackButton ? '/?from=app' : '/'} class="flex flex-col items-center pb-4 pt-5 md:pb-0 md:pt-7">
+				<span class="serif text-[24px] font-medium uppercase md:text-[38px]" style="letter-spacing: 0.22em;">{shop.name}</span>
 			</a>
-			<nav class="hidden flex-wrap justify-center gap-x-10 gap-y-2 px-6 py-5 text-[13px] tracking-[0.06em] md:flex">
+			<nav class="hidden flex-wrap justify-center gap-x-10 gap-y-2 px-6 pb-5 pt-4 text-[13px] uppercase tracking-[0.12em] md:flex">
 				{#each sections as sec (sec.id)}
 					<a href={categoryHref(sec.id)} class="hover:underline hover:underline-offset-4">{sec.name}</a>
 				{/each}
@@ -285,7 +262,7 @@
 			<!-- PAGE D'UNE CATÉGORIE (« Tout voir ») -->
 			<main id="creations" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-4 sm:px-6">
 				<a href={showBackButton ? '/?from=app' : '/'} class="text-sm text-neutral-600 hover:underline">← Toutes les créations</a>
-				<h1 class="serif mt-3 text-4xl font-semibold">{currentSection.name}</h1>
+				<h1 class="playfair mt-3 text-4xl">{currentSection.name}</h1>
 				{#if currentSection.description}<p class="mt-1 text-neutral-600">{currentSection.description}</p>{/if}
 				<div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
 					{#each currentSection.items as product (product.id)}
@@ -306,22 +283,32 @@
 			</main>
 		{:else}
 			<!-- ACCUEIL -->
-			<section class="mx-auto w-full max-w-4xl px-5 pt-10 text-center md:pt-16">
-				{#if home.kicker}<p class="serif text-[17px] italic md:text-xl" style="color: #9A7C88;">{home.kicker}</p>{/if}
-				<h1 class="serif mt-1.5 text-[38px] font-normal leading-[1.05] md:text-[62px]">{home.title}</h1>
-				<div class="mx-auto my-6 h-px w-[60px]" style="background-color: {customizations?.button_color || '#BC90A5'};"></div>
-				{#if home.subtitle}<p class="whitespace-pre-line text-[15px] leading-relaxed text-neutral-600 md:text-base">{home.subtitle}</p>{/if}
+			<!-- Grande photo arrondie + carte « Sublimez chaque instant » -->
+			<section class="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 md:pt-10">
+				<div class="hero relative overflow-hidden rounded-[20px] md:rounded-[28px]">
+					<picture>
+						<source media="(max-width: 767px)" srcset={HERO_IMAGE_MOBILE} />
+						<img src={HERO_IMAGE} alt="" class="absolute inset-0 h-full w-full object-cover" style="object-position: center 35%;" />
+					</picture>
+					<div class="hero-card absolute rounded-[20px] p-6 md:p-12">
+						<p class="text-[12px] tracking-[0.28em]" style="color: {PINK};">JNB EVENT</p>
+						<h1 class="playfair mt-3 text-[32px] leading-[1.08] md:text-[52px]">Sublimez <i style="color: {PINK};">chaque instant</i></h1>
+						<p class="mt-3 text-[15px] leading-relaxed text-neutral-600 md:mt-4 md:text-[17px]">Panneaux, plans de table, papeterie… et bien plus encore.</p>
+						<a href="#creations" class="mt-5 inline-block rounded-full px-8 py-3.5 text-[12.5px] uppercase tracking-[0.2em] text-white md:mt-7" style="background-color: {PINK};">Voir le catalogue</a>
+					</div>
+				</div>
 			</section>
 
-			{#if universTiles.length}
-				<section class="mx-auto w-full max-w-6xl px-4 sm:px-6">
-					<p class="mb-5 mt-10 text-center text-[13px] font-semibold tracking-[0.22em] md:mb-6 md:mt-14" style="color: #7A4F60;">NOS UNIVERS</p>
-					<div class="univers grid gap-3 md:gap-[18px]" data-count={universTiles.length}>
-						{#each universTiles as tile, i}
-							<a href={tile.href} class="group relative block overflow-hidden {i === 0 ? 'big' : ''}">
-								<img src={tile.image} alt={tile.label} class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-								<span class="pointer-events-none absolute inset-0" style="background: linear-gradient(transparent 55%, rgba(30,18,24,0.55));"></span>
-								<span class="absolute inset-x-0 bottom-6 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-white underline underline-offset-[5px] {i === 0 ? 'md:text-[15px]' : ''}">{tile.label}</span>
+			<!-- COLLECTION · Nos univers : une photo par catégorie, à faire glisser -->
+			{#if collectionTiles.length}
+				<section class="mx-auto w-full pt-14 md:max-w-6xl md:px-6 md:pt-20">
+					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Collection</h2>
+					<p class="serif mt-1 text-center text-[26px] md:text-[32px]">Nos univers</p>
+					<div class="no-scrollbar mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mt-10 md:scroll-px-0 md:gap-4 md:px-0">
+						{#each collectionTiles as tile}
+							<a href={tile.href} class="group relative block aspect-[3/4] w-[72%] flex-none snap-start overflow-hidden md:w-[calc((100%-2rem)/3.15)]">
+								<img src={tile.image} alt={tile.label} loading="lazy" class="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105" />
+								<span class="pill serif absolute left-1/2 top-[55%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-6 py-2.5 text-[20px] md:px-7 md:py-3 md:text-[26px]">{tile.label}</span>
 							</a>
 						{/each}
 					</div>
@@ -333,7 +320,7 @@
 					<section class="border-t py-8" style="border-color: rgba(0,0,0,0.08);">
 						<div class="flex items-end justify-between gap-4">
 							<div class="min-w-0">
-								<h2 class="serif text-[28px] font-semibold leading-tight">{section.name}</h2>
+								<h2 class="playfair text-[30px] leading-tight md:text-[34px]">{section.name}</h2>
 								{#if section.description}<p class="mt-0.5 text-sm text-neutral-600">{section.description}</p>{/if}
 							</div>
 							{#if section.items.length > 4}
@@ -364,16 +351,20 @@
 
 				{#if contactHref}
 					<section class="mt-4 rounded-2xl px-6 py-10 text-center" style={`background-color: ${customizations?.button_color || '#BC90A5'}1A;`}>
-						<h2 class="serif text-3xl font-semibold">Une idée sur mesure ?</h2>
+						<h2 class="serif text-[32px] font-medium md:text-[38px]">Une idée sur mesure ?</h2>
 						<p class="mx-auto mt-2 max-w-md text-neutral-600">Panneau photo, création personnalisée… Racontez-nous votre événement, on vous répond rapidement.</p>
-						<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="mt-5 inline-block rounded-full px-7 py-3 text-sm font-medium shadow-sm" style={customStyles.buttonStyle}>
-							Me contacter
+						<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="mt-5 inline-block rounded-full px-8 py-3.5 text-[12.5px] uppercase tracking-[0.2em] text-white" style="background-color: {PINK};">
+							Nous contacter
 						</a>
 					</section>
 				{/if}
 			</main>
 		{/if}
 
+		<div class="px-5 py-10 text-center text-white" style="background-color: {PINK};">
+			<p class="serif text-[26px] uppercase" style="letter-spacing: 0.2em;">{shop.name}</p>
+			<p class="mt-2 text-[11px] tracking-[0.15em] opacity-80">Créations personnalisées pour vos événements · Andrésy (78)</p>
+		</div>
 		<ClientFooter {customizations} shopSlug={undefined} hasPolicies={$page.data.hasPolicies} />
 	</div>
 {/if}
@@ -383,30 +374,34 @@
 		font-family: 'Cormorant Garamond', Georgia, serif;
 		letter-spacing: -0.01em;
 	}
-	.univers {
-		grid-template-columns: 1fr;
-		grid-template-rows: 380px;
-		grid-auto-rows: 200px;
+	.playfair {
+		font-family: 'Playfair Display', Georgia, serif;
+		font-weight: 400;
+	}
+	.hero {
+		height: 600px;
+	}
+	.hero-card {
+		left: 14px;
+		right: 14px;
+		bottom: 14px;
+		background: rgba(250, 250, 250, 0.94);
+	}
+	.pill {
+		background: rgba(240, 236, 236, 0.85);
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+		color: #2e2427;
 	}
 	@media (min-width: 768px) {
-		.univers {
-			grid-template-columns: 1.4fr 1fr;
-			grid-template-rows: 260px 260px;
+		.hero {
+			height: 640px;
 		}
-		.univers :global(.big) {
-			grid-row: span 2;
-		}
-		.univers[data-count='1'] {
-			grid-template-columns: 1fr;
-			grid-template-rows: 460px;
-		}
-		.univers[data-count='2'] {
-			grid-template-columns: 1fr 1fr;
-			grid-template-rows: 460px;
-		}
-		.univers[data-count='1'] :global(.big),
-		.univers[data-count='2'] :global(.big) {
-			grid-row: span 1;
+		.hero-card {
+			left: auto;
+			right: 48px;
+			bottom: 48px;
+			max-width: 500px;
 		}
 	}
 	.no-scrollbar {
