@@ -4,11 +4,11 @@
 	import * as Form from '$lib/components/ui/form';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
-	import { OptionGroup } from '$lib/components';
-	import QuantityTiers from '$lib/components/ui/quantity-tiers.svelte';
-	import { tierOf } from '$lib/cart/options';
+	import { tierOf, tierDiscounts, formatEuro } from '$lib/cart/options';
+	import { optionIcon } from '$lib/utils/option-icon';
+	import { ChevronDown, X, Check } from 'lucide-svelte';
+	import { fade, fly } from 'svelte/transition';
 	import { superForm } from 'sveltekit-superforms/client';
 	import { zodClient } from 'sveltekit-superforms/adapters';
 	import type { SuperValidated } from 'sveltekit-superforms';
@@ -24,7 +24,7 @@
 		label: string;
 		type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 		required: boolean;
-		options?: Array<{ label: string; price?: number }>;
+		options?: Array<{ label: string; price?: number; image_url?: string; description?: string }>;
 	}>;
 	export let customizations: any;
 
@@ -77,6 +77,56 @@
 		});
 		return total;
 	})();
+
+	// ----- Rubriques façon « ligne + flèche », les choix s'ouvrent dans un panneau à droite -----
+	type Field = (typeof customFields)[number];
+	let openField: Field | null = null;
+	function openDrawer(f: Field) {
+		openField = f;
+	}
+	function closeDrawer() {
+		openField = null;
+	}
+	function setValue(id: string, v: any) {
+		$formData.customization_data = { ...$formData.customization_data, [id]: v };
+	}
+	function toggleMulti(id: string, label: string) {
+		const cur: string[] = Array.isArray($formData.customization_data?.[id]) ? $formData.customization_data[id] : [];
+		setValue(id, cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]);
+	}
+	function tierFor(f: Field, v: any) {
+		const o = f.options?.find((x) => x.label === v);
+		return o ? tierOf(o) : null;
+	}
+	/** Texte affiché à droite du nom de la rubrique */
+	function shownValue(f: Field, v: any): string {
+		if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) return '';
+		if (f.type === 'quantity-tiers') {
+			const t = tierFor(f, v);
+			return t ? `${t.quantity} (à ${formatEuro(t.unitPrice)} l'unité)` : String(v);
+		}
+		if (f.type === 'single-select') {
+			const price = f.options?.find((o) => o.label === v)?.price || 0;
+			return price > 0 ? `${v} (+${formatEuro(price)})` : String(v);
+		}
+		if (Array.isArray(v)) return v.join(', ');
+		return String(v);
+	}
+	/** « Date (Exemple : 22 Septembre 2026) » → nom « Date » + exemple « Exemple : 22 Septembre 2026 » */
+	function splitLabel(label: string) {
+		const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(label || '');
+		return m && m[1] ? { name: m[1], hint: m[2] } : { name: label, hint: '' };
+	}
+	/** Photo du choix sélectionné (rubrique à choix unique), affichée dans le rond de la ligne */
+	function selectedImage(f: Field, v: any): string | undefined {
+		if (f.type !== 'single-select' || !v) return undefined;
+		return f.options?.find((o) => o.label === v)?.image_url || undefined;
+	}
+	$: softColor = `${buttonColor}26`;
+	$: drawerTiers = openField?.type === 'quantity-tiers' ? (() => {
+		const d = tierDiscounts(openField?.options || []);
+		return (openField?.options || []).map((o, i) => ({ label: o.label, tier: tierOf(o), discount: d[i] })).filter((r) => r.tier);
+	})() : [];
 
 	const formatPrice = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);
 
@@ -152,51 +202,41 @@
 
 	<div class="space-y-8">
 		{#if customFields && customFields.length > 0}
-			<div class="space-y-4">
-				<h3 class="text-lg font-semibold leading-[110%] tracking-tight text-neutral-900 sm:text-xl" style="letter-spacing: -0.02em;">
-					Personnalisation de votre commande
-				</h3>
-				<div class="space-y-4">
-					{#each customFields as field}
-						<div class="space-y-2">
-							<Label for={field.id} class="text-sm font-medium">
-								{field.label}{#if field.required}<span class="text-red-500"> *</span>{/if}
-							</Label>
-							<Form.Field {form} name={`customization_data.${field.id}`}>
-								<Form.Control let:attrs>
-									{#if field.type === 'short-text'}
-										<Input {...attrs} id={field.id} type="text" placeholder="Votre réponse" required={field.required} style="background-color: white;" bind:value={$formData.customization_data[field.id]} />
-									{:else if field.type === 'long-text'}
-										<Textarea {...attrs} id={field.id} placeholder="Votre réponse" required={field.required} rows={3} style="background-color: white;" bind:value={$formData.customization_data[field.id]} />
-									{:else if field.type === 'number'}
-										<Input {...attrs} id={field.id} type="number" step="1" placeholder="Votre réponse" required={field.required} style="background-color: white;" bind:value={$formData.customization_data[field.id]} />
-									{:else if field.type === 'quantity-tiers'}
-										<QuantityTiers
-											fieldId={field.id}
-											options={field.options || []}
-											selected={$formData.customization_data[field.id] || ''}
-											{buttonColor}
-											on:change={(e) => ($formData.customization_data[field.id] = e.detail.values)}
-										/>
-									{:else}
-										<OptionGroup
-											fieldId={field.id}
-											fieldType={field.type}
-											options={field.options || []}
-											selectedValues={$formData.customization_data[field.id]}
-											required={field.required}
-											{customizations}
-											on:change={(e) => ($formData.customization_data[field.id] = e.detail.values)}
-										/>
-									{/if}
-								</Form.Control>
-								<Form.FieldErrors />
-							</Form.Field>
-						</div>
-					{/each}
-				</div>
+			<div>
+				{#each customFields as field (field.id)}
+					{@const v = $formData.customization_data?.[field.id]}
+					{@const shown = shownValue(field, v)}
+					{@const qty = field.type === 'quantity-tiers' ? tierFor(field, v)?.quantity : null}
+					{@const img = selectedImage(field, v)}
+					<div class="border-b" style="border-color: rgba(0, 0, 0, 0.1);">
+					<Form.Field {form} name={`customization_data.${field.id}`} class="space-y-0">
+						<button type="button" class="flex w-full items-center gap-4 py-3.5 text-left" on:click={() => openDrawer(field)}>
+							<span class="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-full sm:h-14 sm:w-14" style={`background-color: ${softColor}; color: #7A4F60;`}>
+								{#if img}
+									<img src={img} alt="" class="h-full w-full object-cover" />
+								{:else if qty}
+									<span class="text-[15px] font-semibold sm:text-base">{qty}</span>
+								{:else}
+									<svelte:component this={optionIcon(field.label, field.type)} class="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.5} />
+								{/if}
+							</span>
+							<span class="min-w-0 flex-1 text-[15px] leading-snug sm:text-base">
+								<span class="font-bold text-neutral-900">{splitLabel(field.label).name} :</span>
+								{#if shown}
+									<span class="text-neutral-700">{shown}</span>
+								{:else if field.required}
+									<span class="italic" style={`color: ${buttonColor};`}>{field.type.includes('select') || field.type === 'quantity-tiers' ? 'à choisir' : 'à compléter'}</span>
+								{:else}
+									<span class="italic text-neutral-400">facultatif</span>
+								{/if}
+							</span>
+							<ChevronDown class="h-5 w-5 flex-none text-neutral-600" strokeWidth={1.5} />
+						</button>
+						<Form.FieldErrors class="pb-2" />
+					</Form.Field>
+					</div>
+				{/each}
 			</div>
-			<div class="border-t" style="border-color: rgba(0, 0, 0, 0.1);"></div>
 		{/if}
 
 		{#if showPhotoUpload}
@@ -288,6 +328,64 @@
 		{/if}
 	</div>
 
+	{#if openField}
+		<div class="fixed inset-0 z-50">
+			<button type="button" aria-label="Fermer" class="absolute inset-0 h-full w-full cursor-default bg-black/30" transition:fade={{ duration: 150 }} on:click={closeDrawer}></button>
+			<div class="absolute inset-y-0 right-0 flex w-full max-w-[470px] flex-col bg-white shadow-2xl" transition:fly={{ x: 480, duration: 250 }} role="dialog" aria-modal="true" aria-label={openField.label}>
+				<div class="flex items-center justify-between gap-4 border-b px-6 py-5 sm:px-7 sm:py-6" style="border-color: rgba(0, 0, 0, 0.08);">
+					<h3 class="drawer-title text-[28px] leading-tight text-neutral-900 sm:text-[32px]">{splitLabel(openField.label).name}</h3>
+					<button type="button" aria-label="Fermer" class="rounded-full p-1.5 text-neutral-700 hover:bg-neutral-100" on:click={closeDrawer}><X class="h-6 w-6" strokeWidth={1.4} /></button>
+				</div>
+				<div class="flex-1 overflow-y-auto">
+					{#if openField.type === 'quantity-tiers'}
+						{#each drawerTiers as row}
+							{@const isSel = $formData.customization_data?.[openField.id] === row.label}
+							<button type="button" class="flex w-full items-center gap-3 border-b px-6 py-4 text-left text-[15px] sm:px-7 sm:py-5" style={`border-color: rgba(0,0,0,0.06); ${isSel ? `background-color: ${softColor};` : ''}`} on:click={() => openField && setValue(openField.id, row.label)}>
+								<span class="flex-1"><span class="text-neutral-900">{row.tier?.quantity}</span> <span class="text-neutral-500">(à {formatEuro(row.tier?.unitPrice || 0)} l'unité)</span></span>
+								{#if row.discount > 0}<span class="rounded-full border px-2.5 py-0.5 text-xs" style={`color: #7A4F60; border-color: ${buttonColor}; background-color: ${buttonColor}1f;`}>-{row.discount}%</span>{/if}
+								<span class="min-w-[4.5rem] text-right font-semibold text-neutral-900">{formatEuro(row.tier?.total || 0)}</span>
+							</button>
+						{/each}
+					{:else if openField.type === 'single-select' || openField.type === 'multi-select'}
+						<div class="space-y-2.5 p-4 sm:p-5">
+							{#each openField.options || [] as opt}
+								{@const cur = $formData.customization_data?.[openField.id]}
+								{@const isSel = openField.type === 'multi-select' ? Array.isArray(cur) && cur.includes(opt.label) : cur === opt.label}
+								<button type="button" class="flex w-full items-center gap-3 rounded-2xl border px-4 text-left text-[15px] {opt.image_url ? 'py-2.5' : 'py-4'}" style={isSel ? `border-color: ${buttonColor}; border-width: 1.5px; background-color: ${buttonColor}12;` : 'border-color: rgba(0,0,0,0.1);'} on:click={() => openField && (openField.type === 'multi-select' ? toggleMulti(openField.id, opt.label) : setValue(openField.id, opt.label))}>
+									{#if openField.type === 'multi-select'}
+										<span class="flex h-5 w-5 flex-none items-center justify-center rounded border" style={isSel ? `background-color: ${buttonColor}; border-color: ${buttonColor}; color: white;` : 'border-color: #cfc6c9;'}>{#if isSel}<Check class="h-3.5 w-3.5" strokeWidth={3} />{/if}</span>
+									{/if}
+									{#if opt.image_url}
+										<img src={opt.image_url} alt={opt.label} class="h-16 w-16 flex-none rounded-xl object-cover sm:h-[72px] sm:w-[72px]" loading="lazy" />
+									{/if}
+									<span class="min-w-0 flex-1">
+										<span class="block font-semibold text-neutral-900">{opt.label}</span>
+										{#if opt.description}<span class="mt-0.5 block text-[13px] text-neutral-500">{opt.description}</span>{/if}
+									</span>
+									{#if opt.price && opt.price > 0}<span class="text-neutral-600">+{formatEuro(opt.price)}</span>{/if}
+									{#if isSel && openField.type === 'single-select'}<Check class="h-5 w-5" strokeWidth={2} style={`color: ${buttonColor};`} />{/if}
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<div class="p-6 sm:p-7">
+							{#if openField.type === 'long-text'}
+								<Textarea rows={5} placeholder={splitLabel(openField.label).hint || 'Votre réponse'} class="bg-white text-base" bind:value={$formData.customization_data[openField.id]} />
+							{:else if openField.type === 'number'}
+								<Input type="number" step="1" placeholder={splitLabel(openField.label).hint || 'Votre réponse'} class="bg-white text-base" bind:value={$formData.customization_data[openField.id]} />
+							{:else}
+								<Input type="text" placeholder={splitLabel(openField.label).hint || 'Votre réponse'} class="bg-white text-base" bind:value={$formData.customization_data[openField.id]} on:keydown={(e) => e.key === 'Enter' && (e.preventDefault(), closeDrawer())} />
+							{/if}
+						</div>
+					{/if}
+				</div>
+				<div class="border-t px-6 py-4 text-right sm:px-7" style="border-color: rgba(0, 0, 0, 0.08);">
+					<button type="button" class="rounded-full px-10 py-3.5 text-[15px] font-semibold" style={buttonStyle} on:click={closeDrawer}>Valider</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	{#if added}
 		<div class="fixed bottom-4 left-1/2 z-50 w-[92%] max-w-sm -translate-x-1/2 rounded-2xl border bg-white p-4 shadow-xl sm:bottom-auto sm:left-auto sm:right-6 sm:top-24 sm:translate-x-0">
 			<p class="font-semibold">✓ Ajouté au panier</p>
@@ -299,3 +397,17 @@
 		</div>
 	{/if}
 </form>
+
+<svelte:window on:keydown={(e) => e.key === 'Escape' && openField && closeDrawer()} />
+
+<svelte:head>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet" />
+</svelte:head>
+
+<style>
+	.drawer-title {
+		font-family: 'Cormorant Garamond', Georgia, serif;
+		font-weight: 500;
+	}
+</style>

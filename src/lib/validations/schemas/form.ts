@@ -28,7 +28,9 @@ export const fieldTypeSchema = z.enum([
 
 export const formOptionSchema = z.object({
     label: z.string().min(1, 'Le libellé est requis').max(50, 'Max 50 caractères'),
-    price: priceSchema
+    price: priceSchema,
+    image_url: z.string().url().max(500).optional(),   // Photo du choix (facultative)
+    description: z.string().max(80, 'Max 80 caractères').optional() // Petite phrase sous le choix (facultative)
 });
 
 // ===== 3. CHAMP DE FORMULAIRE (table form_fields) =====
@@ -54,7 +56,9 @@ export const customizationFieldSchema = z.object({
     required: z.boolean().default(false),
     options: z.array(z.object({
         label: z.string().min(1, 'Le libellé est requis').max(50, 'Max 50 caractères'),
-        price: z.number().min(0, 'Le prix doit être positif').optional()
+        price: z.number().min(0, 'Le prix doit être positif').optional(),
+        image_url: z.string().url().max(500).optional(),
+        description: z.string().max(80, 'Max 80 caractères').optional()
     })).optional().default([])
 });
 
@@ -90,7 +94,7 @@ export function createDynamicCustomizationSchema(fields: Array<{
     label: string;
     type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
-    options?: Array<{ label: string; price?: number }>;
+    options?: Array<{ label: string; price?: number; image_url?: string; description?: string }>;
 }>) {
     const shape: Record<string, any> = {};
 

@@ -12,7 +12,7 @@
 		label: string;
 		type: FieldType;
 		required: boolean;
-		options: Array<{ label: string; price: number }>;
+		options: Array<{ label: string; price: number; image_url?: string; description?: string }>;
 	}
 
 	export interface CustomizationFormBuilderProps {
@@ -35,7 +35,7 @@
 		CardHeader,
 		CardTitle,
 	} from '$lib/components/ui/card';
-	import { Plus, Trash2, GripVertical } from 'lucide-svelte';
+	import { Plus, Trash2, GripVertical, ImagePlus, X } from 'lucide-svelte';
 	import Sortable from 'sortablejs';
 	import { tierOf, tierDiscounts, formatEuro } from '$lib/cart/options';
 
@@ -127,7 +127,7 @@
 	function updateOption(
 		fieldId: string,
 		optionIndex: number,
-		updates: { label?: string; price?: number },
+		updates: { label?: string; price?: number; image_url?: string; description?: string },
 	) {
 		const newFields = fields.map((field) =>
 			field.id === fieldId
@@ -140,6 +140,30 @@
 				: field,
 		);
 		dispatch('fieldsChange', newFields);
+	}
+
+	// Photo d'un choix : envoi puis enregistrement de l'adresse dans le choix
+	let uploadingKey = '';
+	let uploadError = '';
+	async function uploadOptionImage(fieldId: string, optionIndex: number, event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		uploadError = '';
+		uploadingKey = `${fieldId}-${optionIndex}`;
+		try {
+			const body = new FormData();
+			body.set('file', file);
+			const res = await fetch('/api/upload-option-image', { method: 'POST', body });
+			const result = await res.json().catch(() => ({}));
+			if (!res.ok || !result.url) throw new Error(result.error || "L'envoi a échoué, réessayez.");
+			updateOption(fieldId, optionIndex, { image_url: result.url });
+		} catch (e) {
+			uploadError = e instanceof Error ? e.message : "L'envoi a échoué, réessayez.";
+		} finally {
+			uploadingKey = '';
+			input.value = '';
+		}
 	}
 
 	function updateFieldType(fieldId: string, newType: string) {
@@ -382,8 +406,27 @@
 								<div class="space-y-2">
 									{#each field.options as option, optionIndex}
 										<div
-											class="flex flex-col gap-2 sm:flex-row sm:items-center"
+											class="flex flex-col gap-2 sm:flex-row sm:items-start"
 										>
+											{#if !isCustomForm}
+												<!-- Photo du choix (facultative) -->
+												{#if option.image_url}
+													<div class="relative h-[62px] w-[62px] flex-none">
+														<img src={option.image_url} alt={option.label} class="h-full w-full rounded-lg border object-cover" />
+														<button type="button" title="Retirer la photo" class="absolute -right-2 -top-2 rounded-full border bg-white p-0.5 shadow" on:click={() => updateOption(field.id, optionIndex, { image_url: undefined })}><X class="h-3.5 w-3.5" /></button>
+													</div>
+												{:else}
+													<label class="flex h-[62px] w-[62px] flex-none cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 text-[11px] text-gray-500 hover:border-gray-500" title="Ajouter une photo à ce choix (facultatif)">
+														{#if uploadingKey === `${field.id}-${optionIndex}`}
+															<span>Envoi…</span>
+														{:else}
+															<ImagePlus class="mb-0.5 h-4 w-4" />
+															<span>Photo</span>
+														{/if}
+														<input type="file" accept="image/*" class="sr-only" disabled={!!uploadingKey} on:change={(e) => uploadOptionImage(field.id, optionIndex, e)} />
+													</label>
+												{/if}
+											{/if}
 											<div class="flex-1">
 												<input
 													type="text"
@@ -406,6 +449,16 @@
 													<p class="mt-1 text-xs text-red-600">
 														⚠️ Le choix est obligatoire
 													</p>
+												{/if}
+												{#if !isCustomForm}
+													<input
+														type="text"
+														maxlength="80"
+														value={option.description || ''}
+														on:input={(e) => updateOption(field.id, optionIndex, { description: e.currentTarget.value.trim() ? e.currentTarget.value : undefined })}
+														placeholder="Petite phrase sous le choix (facultatif) — ex : Carte de table · nude"
+														class="mt-1.5 w-full rounded-md border border-gray-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+													/>
 												{/if}
 											</div>
 											<div class="flex items-center gap-2">
@@ -440,6 +493,7 @@
 									{/each}
 								</div>
 
+								{#if uploadError}<p class="text-sm text-red-600">{uploadError}</p>{/if}
 								<!-- Bouton pour ajouter une option (toujours visible) -->
 								<Button
 									type="button"
