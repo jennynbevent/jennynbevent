@@ -326,7 +326,7 @@
 			<!-- COLLECTION · Nos univers : une photo par catégorie, à faire glisser -->
 			{#if collectionTiles.length}
 				<section class="mx-auto w-full pt-14 md:max-w-6xl md:px-6 md:pt-20">
-					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Collection</h2>
+					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Articles</h2>
 					<p class="serif mt-1 text-center text-[26px] md:text-[32px]" style="color: {PINK};">Nos univers</p>
 					<div class="no-scrollbar mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mt-10 md:scroll-px-0 md:gap-4 md:px-0">
 						{#each collectionTiles as tile}
