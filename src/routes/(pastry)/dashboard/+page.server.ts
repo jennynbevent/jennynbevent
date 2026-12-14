@@ -25,6 +25,29 @@ export const load = async ({ locals, parent }) => {
     // Type assertion pour les métriques
     const metrics = ordersMetrics as any;
 
+    // Chiffre d'affaires = ce que les clients ont vraiment payé : articles + frais de livraison
+    // (commandes confirmées, prêtes ou terminées), sur 7, 30, 90 et 365 jours
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const { data: paidOrders, error: paidOrdersError } = await (locals.supabase as any)
+        .from('orders')
+        .select('created_at, total_amount, shipping_fee')
+        .eq('shop_id', shop.id)
+        .in('status', ['confirmed', 'ready', 'completed'])
+        .gte('created_at', new Date(now - 365 * DAY).toISOString());
+    if (paidOrdersError) console.error('Error fetching revenue:', paidOrdersError);
+    const revenueSince = (days: number) => {
+        const from = now - days * DAY;
+        const sum = (paidOrders || []).reduce((t: number, o: any) => {
+            if (new Date(o.created_at).getTime() < from) return t;
+            return t + (Number(o.total_amount) || 0) + (Number(o.shipping_fee) || 0);
+        }, 0);
+        return Math.round(sum * 100) / 100;
+    };
+    const revenue = paidOrdersError
+        ? { weekly: metrics?.weekly_revenue || 0, monthly: metrics?.monthly_revenue || 0, threeMonths: metrics?.three_months_revenue || 0, yearly: metrics?.yearly_revenue || 0 }
+        : { weekly: revenueSince(7), monthly: revenueSince(30), threeMonths: revenueSince(90), yearly: revenueSince(365) };
+
     // Get popular active products (top 5 by sales) - Version corrigée
     const { data: popularProducts, error: popularProductsError } = await locals.supabase
         .from('orders')
@@ -78,7 +101,7 @@ export const load = async ({ locals, parent }) => {
 
     const { data: latestOrders, error: latestOrdersError } = await (locals.supabase as any)
         .from('orders')
-        .select('id, created_at, total_amount, status, customer_name, customer_email, product_name, customization_data')
+        .select('id, created_at, total_amount, shipping_fee, status, customer_name, customer_email, product_name, customization_data')
         .eq('shop_id', shop.id)
         .order('created_at', { ascending: false })
         .limit(5);
@@ -103,7 +126,8 @@ export const load = async ({ locals, parent }) => {
         return {
             id: o.id,
             created_at: o.created_at,
-            total_amount: o.total_amount,
+            // Total payé par le client : article + frais de livraison
+            total_amount: Math.round(((Number(o.total_amount) || 0) + (Number(o.shipping_fee) || 0)) * 100) / 100,
             status: o.status,
             customer_name: o.customer_name,
             customer_email: o.customer_email,
@@ -134,10 +158,10 @@ export const load = async ({ locals, parent }) => {
                 yearly: metrics?.yearly_count || 0
             },
             revenue: {
-                weekly: metrics?.weekly_revenue || 0,
-                monthly: metrics?.monthly_revenue || 0,
-                threeMonths: metrics?.three_months_revenue || 0,
-                yearly: metrics?.yearly_revenue || 0
+                weekly: revenue.weekly,
+                monthly: revenue.monthly,
+                threeMonths: revenue.threeMonths,
+                yearly: revenue.yearly
             },
             deposit: {
                 weekly: metrics?.weekly_deposit || 0,

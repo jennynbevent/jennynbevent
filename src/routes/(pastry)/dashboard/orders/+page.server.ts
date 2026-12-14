@@ -150,12 +150,18 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
         try {
             const { data: relaisRows, error: relaisErr } = await (locals.supabaseServiceRole as any)
                 .from('orders')
-                .select('id')
+                .select('id, shipping_fee')
                 .eq('shop_id', shop.id)
                 .not('shipping_relay', 'is', null);
             if (!relaisErr && relaisRows?.length) {
-                const relaisIds = new Set(relaisRows.map((r: any) => r.id));
-                for (const o of normalOrders as any[]) if (relaisIds.has(o.id)) o.is_relais = true;
+                const feeById = new Map(relaisRows.map((r: any) => [r.id, Number(r.shipping_fee) || 0]));
+                for (const o of normalOrders as any[]) {
+                    if (!feeById.has(o.id)) continue;
+                    o.is_relais = true;
+                    // Total affiché = ce que le client a payé : article + frais de livraison
+                    const fee = Number(feeById.get(o.id)) || 0;
+                    if (fee > 0 && o.total_amount) o.total_amount = Math.round((Number(o.total_amount) + fee) * 100) / 100;
+                }
             }
         } catch (e) {
             console.error('[orders] point relais:', e);

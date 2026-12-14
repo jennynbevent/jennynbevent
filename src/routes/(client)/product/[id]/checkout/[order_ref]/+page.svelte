@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/ui/button';
-	import { Copy, Check, ArrowLeft, AlertCircle } from 'lucide-svelte';
+	import { Copy, Check, ArrowLeft, AlertCircle, Lock } from 'lucide-svelte';
 	import SocialMediaIcons from '$lib/components/client/social-media-icons.svelte';
 	import { hasDeposit, amountDueNow } from '$lib/utils/deposit';
 
@@ -686,7 +686,7 @@
 					class="mb-4 text-lg font-semibold text-neutral-900"
 					style="font-weight: 600; letter-spacing: -0.02em;"
 				>
-					Paiement
+					Choisissez votre moyen de paiement
 				</h2>
 
 				<div class="space-y-4">
@@ -733,6 +733,7 @@
 									</svg>
 								</div>
 							</button>
+							<p class="flex items-center justify-center gap-1.5 text-xs text-neutral-500"><Lock class="h-3.5 w-3.5" />Paiement sécurisé. Votre commande est confirmée immédiatement.</p>
 						</div>
 						
 						<!-- Séparateur "ou" si d'autres méthodes sont disponibles -->
@@ -745,9 +746,12 @@
 						{/if}
 					{/if}
 
+					{#if hasOtherProviders}
+						<p class="text-sm font-medium text-neutral-700" style="font-weight: 500;">Paiement par {otherProviders.map((p) => getProviderName(p.provider_type)).join(' ou ')} :</p>
+					{/if}
 					<!-- Alerte simple avant le paiement -->
 					{#if hasOtherProviders && showPaymentInstructions && !paymentInstructionsAccepted}
-						<div class="rounded-lg border border-orange-200 bg-orange-50 p-4 shadow-sm">
+						<div class="rounded-2xl border p-5 shadow-sm" style="border-color: {data.customizations?.button_color || '#BC90A5'}; background-color: {data.customizations?.button_color || '#BC90A5'}14;">
 							<!-- Logos des moyens de paiement centrés -->
 							<div class="mb-4 flex items-center justify-center gap-4">
 								{#each otherProviders as provider}
@@ -769,10 +773,10 @@
 							
 							<!-- Texte avec icône d'alerte -->
 							<div class="flex items-start gap-3">
-								<AlertCircle class="h-5 w-5 shrink-0 text-orange-600 mt-0.5" />
+								<AlertCircle class="h-5 w-5 shrink-0 mt-0.5" style="color: {data.customizations?.button_color || '#BC90A5'};" />
 								<div class="flex-1">
-									<p class="text-sm font-medium text-orange-900" style="font-weight: 600;">
-										Important : Après avoir payé, revenez sur cette page et cliquez sur "J'ai payé" pour finaliser votre commande.
+									<p class="text-sm font-medium" style="font-weight: 600; color: #6B4254;">
+										Important pour le paiement {otherProviders.map((p) => getProviderName(p.provider_type)).join(' ou ')} : après avoir payé, revenez sur cette page et cliquez sur "J'ai payé" pour finaliser votre commande.
 									</p>
 								</div>
 							</div>
@@ -788,9 +792,6 @@
 					{:else if hasOtherProviders && paymentInstructionsAccepted}
 						<!-- Paiement PayPal/Revolut/Wero avec étapes visuelles -->
 						<div class="rounded-xl border bg-white p-6 shadow-sm">
-							<p class="mb-4 text-sm font-medium text-neutral-700" style="font-weight: 500;">
-								Paiement avec {otherProviders.map(p => getProviderName(p.provider_type)).join(', ')} :
-							</p>
 							
 							<!-- Étapes empilées verticalement -->
 							<div class="space-y-4">

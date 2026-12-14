@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { enhance } from '$app/forms';
-	import { ArrowLeft, Copy, Check } from 'lucide-svelte';
+	import { ArrowLeft, Copy, Check, AlertCircle, Lock } from 'lucide-svelte';
+	import CardLogos from '$lib/components/ui/card-logos.svelte';
 	import { ClientFooter } from '$lib/components';
 
 	export let data;
@@ -18,6 +19,19 @@
 	let errorText = '';
 	let chosen: { provider_type: string; payment_identifier: string } | null = null;
 	let copied = false;
+	let accepted = false; // consigne « J'ai payé » lue avant de payer avec PayPal / Wero / Revolut
+	let refCopied = false;
+	$: pink = customizations?.button_color || '#BC90A5';
+	const LOGOS: Record<string, string> = { paypal: '/payments_logo/paypal_logo.svg', revolut: '/payments_logo/revolut_logo.svg', wero: '/payments_logo/wero_logo.svg' };
+	async function copyRef() {
+		try {
+			await navigator.clipboard.writeText(data.ref);
+			refCopied = true;
+			setTimeout(() => (refCopied = false), 2000);
+		} catch {
+			/* copie impossible */
+		}
+	}
 
 	function manualLink(p: { provider_type: string; payment_identifier: string }) {
 		const id = p.payment_identifier.replace(/^@/, '');
@@ -30,6 +44,7 @@
 		chosen = p;
 		const link = manualLink(p);
 		if (link) window.open(link, '_blank', 'noopener');
+		else if (p.provider_type === 'wero') copyId();
 	}
 
 	async function copyId() {
@@ -94,67 +109,129 @@
 				<p class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Le paiement a été annulé. Vous pouvez réessayer.</p>
 			{/if}
 
-			{#if stripe}
-				<form
-					method="POST"
-					action="?/card"
-					use:enhance={() => {
-						cardLoading = true;
-						errorText = '';
-						return async ({ result }) => {
-							if (result.type === 'success' && result.data?.checkoutUrl) {
-								window.location.href = String(result.data.checkoutUrl);
-								return;
-							}
-							cardLoading = false;
-							errorText = result.type === 'failure' ? String(result.data?.error || 'Erreur') : 'Erreur, merci de réessayer.';
-						};
-					}}
-				>
-					<button type="submit" disabled={cardLoading} class="w-full rounded-xl px-6 py-4 text-base font-medium shadow-sm disabled:opacity-60" style={buttonStyle}>
-						{cardLoading ? 'Redirection…' : `💳 Payer ${formatPrice(data.total)} par carte`}
-					</button>
-					<p class="mt-2 text-center text-xs text-neutral-500">Paiement sécurisé. Votre commande est confirmée immédiatement.</p>
-				</form>
-			{/if}
+			<div class="space-y-4 rounded-2xl border bg-white p-5 sm:p-6">
+				<h2 class="text-lg font-semibold text-neutral-900">Choisissez votre moyen de paiement</h2>
 
-			{#if others.length}
-				{#if stripe}<p class="pt-2 text-center text-sm text-neutral-500">ou</p>{/if}
-				<!-- Prévenir AVANT le clic : il faut revenir cliquer sur « J'ai payé » -->
-				<div class="rounded-2xl border p-4 text-sm" style={`border-color: ${customizations?.button_color || '#BC90A5'}; background-color: ${customizations?.button_color || '#BC90A5'}14;`}>
-					<p class="font-semibold text-neutral-900">⚠️ Important avant de payer avec {others.map((p) => providerName[p.provider_type] || p.provider_type).join(' ou ')}</p>
-					<ol class="mt-2 space-y-1.5 text-neutral-700">
-						<li><span class="font-semibold">1.</span> Cliquez sur le bouton ci-dessous : une page s'ouvre pour payer <strong>{formatPrice(data.total)}</strong>.</li>
-						<li><span class="font-semibold">2.</span> Faites le paiement.</li>
-						<li><span class="font-semibold">3.</span> <strong>Revenez sur cette page et cliquez sur « J'ai payé »</strong>. Sans ce clic, votre commande n'est pas enregistrée.</li>
-					</ol>
-				</div>
-				<div class="space-y-2">
-					{#each others as p}
-						<button type="button" on:click={() => choose(p)} class="w-full rounded-xl border bg-white px-4 py-3 text-sm font-medium hover:border-neutral-400 {chosen?.provider_type === p.provider_type ? 'border-neutral-900' : ''}">
-							Payer avec {providerName[p.provider_type] || p.provider_type}
+				{#if stripe}
+					<form
+						method="POST"
+						action="?/card"
+						class="space-y-2"
+						use:enhance={() => {
+							cardLoading = true;
+							errorText = '';
+							return async ({ result }) => {
+								if (result.type === 'success' && result.data?.checkoutUrl) {
+									window.location.href = String(result.data.checkoutUrl);
+									return;
+								}
+								cardLoading = false;
+								errorText = result.type === 'failure' ? String(result.data?.error || 'Erreur') : 'Erreur, merci de réessayer.';
+							};
+						}}
+					>
+						<p class="text-sm font-medium text-neutral-700">Paiement par carte bancaire :</p>
+						<button type="submit" disabled={cardLoading} class="flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-medium shadow-sm transition hover:opacity-90 disabled:opacity-60" style={buttonStyle}>
+							{cardLoading ? 'Redirection…' : 'Carte bancaire'}
+							{#if !cardLoading}<CardLogos />{/if}
 						</button>
-					{/each}
-				</div>
-				{#if chosen}
-					<div class="space-y-3 rounded-2xl border bg-white p-4 text-sm">
-						{#if chosen.provider_type === 'wero'}
-							<p>Envoyez <strong>{formatPrice(data.total)}</strong> avec Wero à :</p>
-							<button type="button" on:click={copyId} class="flex w-full items-center justify-between rounded-lg border px-3 py-2 font-semibold">
-								{chosen.payment_identifier}
-								{#if copied}<Check class="h-4 w-4 text-green-600" />{:else}<Copy class="h-4 w-4 text-neutral-500" />{/if}
-							</button>
-						{:else}
-							<p>Une page {providerName[chosen.provider_type]} s'est ouverte pour payer <strong>{formatPrice(data.total)}</strong>. <a href={manualLink(chosen)} target="_blank" rel="noopener noreferrer" class="underline">Rouvrir la page</a></p>
-						{/if}
-						<p class="font-medium text-neutral-800">Dernière étape : une fois le paiement fait, cliquez sur « J'ai payé » pour enregistrer votre commande. Nous vérifions et vous la confirmons par e-mail.</p>
-						<form method="POST" action="?/manual" use:enhance>
-							<input type="hidden" name="provider" value={chosen.provider_type} />
-							<button type="submit" class="w-full rounded-xl px-6 py-3 font-medium" style={buttonStyle}>J'ai payé</button>
-						</form>
-					</div>
+						<p class="flex items-center justify-center gap-1.5 text-xs text-neutral-500"><Lock class="h-3.5 w-3.5" />Paiement sécurisé. Votre commande est confirmée immédiatement.</p>
+					</form>
 				{/if}
-			{/if}
+
+				{#if others.length}
+					{#if stripe}
+						<div class="flex items-center gap-4 py-1">
+							<div class="flex-1 border-t" style="border-color: rgba(0, 0, 0, 0.1);"></div>
+							<span class="text-sm text-neutral-500">ou</span>
+							<div class="flex-1 border-t" style="border-color: rgba(0, 0, 0, 0.1);"></div>
+						</div>
+					{/if}
+
+					<p class="text-sm font-medium text-neutral-700">Paiement par {others.map((p) => providerName[p.provider_type] || p.provider_type).join(' ou ')} :</p>
+					{#if !accepted}
+						<!-- Consigne lue AVANT de payer : revenir cliquer sur « J'ai payé » -->
+						<div class="rounded-2xl border p-5" style={`border-color: ${pink}; background-color: ${pink}14;`}>
+							<div class="mb-4 flex items-center justify-center gap-3">
+								{#each others as p}
+									<div class="flex h-14 w-14 items-center justify-center rounded-xl border border-neutral-200 bg-white p-2 shadow-sm">
+										{#if LOGOS[p.provider_type]}<img src={LOGOS[p.provider_type]} alt={providerName[p.provider_type]} class="h-full w-full object-contain" />{:else}<span class="text-xs font-semibold">{providerName[p.provider_type] || p.provider_type}</span>{/if}
+									</div>
+								{/each}
+							</div>
+							<div class="flex items-start gap-3">
+								<AlertCircle class="mt-0.5 h-5 w-5 shrink-0" style={`color: ${pink};`} />
+								<p class="text-sm font-semibold" style="color: #6B4254;">Important pour le paiement {others.map((p) => providerName[p.provider_type] || p.provider_type).join(' ou ')} : après avoir payé, revenez sur cette page et cliquez sur "J'ai payé" pour finaliser votre commande.</p>
+							</div>
+							<button type="button" on:click={() => (accepted = true)} class="mt-4 w-full rounded-xl px-4 py-3 text-sm font-medium shadow-sm transition hover:opacity-90" style={buttonStyle}>C'est compris</button>
+						</div>
+					{:else}
+						<!-- Paiement en 3 étapes -->
+						<div class="rounded-xl border bg-white p-6 shadow-sm">
+							<div class="space-y-4">
+
+							<div class="rounded-lg border-2 border-dashed border-neutral-200 bg-neutral-50 p-4">
+								<div class="mb-3 flex items-center gap-2">
+									<span class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white" style={`background-color: ${pink};`}>1</span>
+									<span class="text-sm font-semibold text-neutral-900">Copiez la référence de commande</span>
+								</div>
+								<div class="flex items-center gap-2">
+									<code class="flex-1 rounded-lg bg-white px-3 py-2 text-center font-mono text-sm font-semibold text-neutral-900 shadow-sm">{data.ref}</code>
+									<button type="button" on:click={copyRef} aria-label="Copier la référence" class="flex h-9 w-10 shrink-0 items-center justify-center rounded-lg border bg-white" style={refCopied ? buttonStyle : ''}>
+										{#if refCopied}<Check class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+									</button>
+								</div>
+								<p class="mt-2 text-xs text-neutral-600">Vous devrez coller cette référence lors du paiement</p>
+							</div>
+
+							<div class="rounded-lg border-2 border-dashed border-neutral-200 bg-neutral-50 p-4">
+								<div class="mb-3 flex items-center gap-2">
+									<span class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white" style={`background-color: ${pink};`}>2</span>
+									<span class="text-sm font-semibold text-neutral-900">Ouvrir {others.length > 1 ? 'le moyen de paiement' : providerName[others[0].provider_type] || others[0].provider_type} et payer</span>
+								</div>
+								<div class="space-y-2">
+									{#each others as p}
+										{@const isPaypal = p.provider_type === 'paypal'}
+										{@const isRevolut = p.provider_type === 'revolut'}
+										{@const isWero = p.provider_type === 'wero'}
+										<button
+											type="button"
+											on:click={() => choose(p)}
+											class="flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium shadow-sm transition hover:opacity-90"
+											style={isPaypal ? 'background-color: #ffd140; color: #000;' : isRevolut ? 'background-color: #000; color: #fff;' : 'background-color: #fff; color: #000; border: 1px solid #e5e7eb;'}
+										>
+											{#if isPaypal}<img src={LOGOS.paypal} alt="PayPal" class="h-5 w-auto" />
+											{:else if isRevolut}<img src={LOGOS.revolut} alt="Revolut" class="h-4 w-auto" style="filter: brightness(0) invert(1);" />
+											{:else if isWero}<img src={LOGOS.wero} alt="Wero" class="h-5 w-auto" />
+											{:else}{providerName[p.provider_type] || p.provider_type}{/if}
+										</button>
+										{#if isWero && chosen?.provider_type === 'wero'}
+											<div class="flex items-center justify-between rounded-lg border bg-white px-3 py-2 text-sm">
+												<span>Envoyez {formatPrice(data.total)} avec Wero à <strong>{p.payment_identifier}</strong></span>
+												<button type="button" on:click={copyId} aria-label="Copier">{#if copied}<Check class="h-4 w-4 text-green-600" />{:else}<Copy class="h-4 w-4 text-neutral-500" />{/if}</button>
+											</div>
+										{/if}
+									{/each}
+								</div>
+								{#if chosen && manualLink(chosen)}<p class="mt-2 text-xs text-neutral-600">La page de paiement ne s'est pas ouverte ? <a href={manualLink(chosen)} target="_blank" rel="noopener noreferrer" class="underline">Ouvrir la page</a></p>{/if}
+							</div>
+
+							<div class="rounded-lg border-2 border-dashed border-neutral-200 bg-neutral-50 p-4">
+								<div class="mb-3 flex items-center gap-2">
+									<span class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white" style={`background-color: ${pink};`}>3</span>
+									<span class="text-sm font-semibold text-neutral-900">Confirmer votre paiement</span>
+								</div>
+								<p class="mb-3 text-xs text-neutral-600">Une fois le paiement effectué, cliquez sur le bouton ci-dessous pour finaliser votre commande.</p>
+								<form method="POST" action="?/manual" use:enhance>
+									<input type="hidden" name="provider" value={(chosen || others[0]).provider_type} />
+									<button type="submit" class="w-full rounded-lg px-4 py-3 text-sm font-medium shadow-sm" style={buttonStyle}>J'ai payé</button>
+								</form>
+							</div>
+							</div>
+						</div>
+					{/if}
+				{/if}
+			</div>
 
 			{#if errorText || $page.form?.error}<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorText || $page.form?.error}</p>{/if}
 		</section>

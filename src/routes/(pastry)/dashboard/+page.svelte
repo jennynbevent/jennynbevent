@@ -239,7 +239,7 @@
 				Chiffre d'affaires <Euro class="h-4 w-4 text-[#BC90A5]" />
 			</div>
 			<div class="mt-2 text-2xl font-medium text-[#7A4F60] sm:text-3xl">{formatPrice(currentRevenue)}</div>
-			<div class="mt-1 text-xs text-[#9A8A90]">{periodLabel}</div>
+			<div class="mt-1 text-xs text-[#9A8A90]">{periodLabel} · livraison comprise</div>
 		</div>
 		<a
 			href="/dashboard/orders"
