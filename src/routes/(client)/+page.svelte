@@ -313,7 +313,7 @@
 						<p class="text-[12px] tracking-[0.28em]" style="color: {PINK};">JNB EVENT</p>
 						<h1 class="playfair mt-3 text-[32px] leading-[1.08] md:text-[46px]">Sublimez <i style="color: {PINK};">chaque instant</i></h1>
 						<p class="mt-3 text-[14.5px] leading-relaxed text-neutral-600 md:mt-4 md:text-[15.5px]">Panneaux, plans de table, papeterie… et bien plus encore.</p>
-						<a href="#creations" class="mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-[15px] text-white md:mt-7" style="background-color: {PINK};">Voir la collection <ArrowRight class="h-4 w-4" /></a>
+						<a href="#creations" class="mt-6 inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-[15px] text-white md:mt-7" style="background-color: {PINK};">Voir la boutique <ArrowRight class="h-4 w-4" /></a>
 					</div>
 					<div class="dots">
 						{#each heroSlides as _, i}
@@ -326,7 +326,7 @@
 			<!-- COLLECTION · Nos univers : une photo par catégorie, à faire glisser -->
 			{#if collectionTiles.length}
 				<section class="mx-auto w-full pt-14 md:max-w-6xl md:px-6 md:pt-20">
-					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Articles</h2>
+					<h2 class="serif text-center text-[30px] font-medium uppercase md:text-[40px]" style="letter-spacing: 0.1em;">Boutique</h2>
 					<p class="serif mt-1 text-center text-[26px] md:text-[32px]" style="color: {PINK};">Nos univers</p>
 					<div class="no-scrollbar mt-8 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mt-10 md:scroll-px-0 md:gap-4 md:px-0">
 						{#each collectionTiles as tile}

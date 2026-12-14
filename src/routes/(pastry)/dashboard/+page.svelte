@@ -17,6 +17,7 @@
 	import { env } from '$env/dynamic/public';
 	// Données de la page
 	$: ({ shop, metrics, permissions, user, plans, currentPlan, hasLifetimePlan } = $page.data);
+	$: unread = Number($page.data.unreadMessages ?? 0);
 	
 	// ✅ Tracking: Page view côté client (session_id persistant)
 	onMount(() => {
@@ -288,8 +289,16 @@
 			on:click={goToMessages}
 			class="flex items-center gap-3 rounded-2xl border border-[#EADDE1] bg-white p-3 text-left text-sm transition-colors hover:border-[#BC90A5]"
 		>
-			<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3E6EA] text-[#7A4F60]"><MessageCircle class="h-5 w-5" /></span>
-			Messages
+			<span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3E6EA] text-[#7A4F60]">
+				<MessageCircle class="h-5 w-5" />
+				{#if unread > 0}
+					<span class="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#7A4F60] px-1.5 text-[11px] font-semibold text-white ring-2 ring-white">{unread > 99 ? '99+' : unread}</span>
+				{/if}
+			</span>
+			<span>
+				Messages
+				{#if unread > 0}<span class="block text-xs text-[#7A4F60]">{unread} non lu{unread > 1 ? 's' : ''}</span>{/if}
+			</span>
 		</button>
 	</div>
 

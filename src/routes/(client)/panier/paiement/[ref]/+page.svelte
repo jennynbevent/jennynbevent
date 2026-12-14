@@ -120,6 +120,15 @@
 
 			{#if others.length}
 				{#if stripe}<p class="pt-2 text-center text-sm text-neutral-500">ou</p>{/if}
+				<!-- Prévenir AVANT le clic : il faut revenir cliquer sur « J'ai payé » -->
+				<div class="rounded-2xl border p-4 text-sm" style={`border-color: ${customizations?.button_color || '#BC90A5'}; background-color: ${customizations?.button_color || '#BC90A5'}14;`}>
+					<p class="font-semibold text-neutral-900">⚠️ Important avant de payer avec {others.map((p) => providerName[p.provider_type] || p.provider_type).join(' ou ')}</p>
+					<ol class="mt-2 space-y-1.5 text-neutral-700">
+						<li><span class="font-semibold">1.</span> Cliquez sur le bouton ci-dessous : une page s'ouvre pour payer <strong>{formatPrice(data.total)}</strong>.</li>
+						<li><span class="font-semibold">2.</span> Faites le paiement.</li>
+						<li><span class="font-semibold">3.</span> <strong>Revenez sur cette page et cliquez sur « J'ai payé »</strong>. Sans ce clic, votre commande n'est pas enregistrée.</li>
+					</ol>
+				</div>
 				<div class="space-y-2">
 					{#each others as p}
 						<button type="button" on:click={() => choose(p)} class="w-full rounded-xl border bg-white px-4 py-3 text-sm font-medium hover:border-neutral-400 {chosen?.provider_type === p.provider_type ? 'border-neutral-900' : ''}">
@@ -138,7 +147,7 @@
 						{:else}
 							<p>Une page {providerName[chosen.provider_type]} s'est ouverte pour payer <strong>{formatPrice(data.total)}</strong>. <a href={manualLink(chosen)} target="_blank" rel="noopener noreferrer" class="underline">Rouvrir la page</a></p>
 						{/if}
-						<p class="text-neutral-600">Une fois le paiement effectué, cliquez sur « J'ai payé ». Nous vérifions et vous confirmons la commande par e-mail.</p>
+						<p class="font-medium text-neutral-800">Dernière étape : une fois le paiement fait, cliquez sur « J'ai payé » pour enregistrer votre commande. Nous vérifions et vous la confirmons par e-mail.</p>
 						<form method="POST" action="?/manual" use:enhance>
 							<input type="hidden" name="provider" value={chosen.provider_type} />
 							<button type="submit" class="w-full rounded-xl px-6 py-3 font-medium" style={buttonStyle}>J'ai payé</button>

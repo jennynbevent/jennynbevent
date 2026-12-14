@@ -90,9 +90,15 @@ export const load = async ({ locals, parent }) => {
     const recentOrders = (latestOrders || metrics?.recent_orders || []).map((o: any) => {
         const mode = o?.customization_data?.['Mode de remise'];
         const modeLabel = typeof mode === 'string' ? mode : mode?.value ?? mode?.label ?? null;
+        // Mode de remise réellement choisi par le client (avant : tout ce qui n'était pas « e-mail » s'affichait « Retrait (78) »)
         let delivery: string | null = null;
         if (modeLabel) {
-            delivery = /mail/i.test(String(modeLabel)) ? 'Par e-mail' : 'Retrait (78)';
+            const m = String(modeLabel);
+            if (/domicile/i.test(m)) delivery = 'Livraison';
+            else if (/point|relais/i.test(m)) delivery = 'Point relais';
+            else if (/mail/i.test(m)) delivery = 'Par e-mail';
+            else if (/retrait/i.test(m)) delivery = 'Retrait (78)';
+            else delivery = m;
         }
         return {
             id: o.id,

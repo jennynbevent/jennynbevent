@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onNavigate, goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onNavigate, goto, afterNavigate, invalidate } from '$app/navigation';
+	import { onMount, onDestroy } from 'svelte';
 import Home from '~icons/lucide/home';
 import ShoppingCart from '~icons/lucide/shopping-cart';
 import Package from '~icons/lucide/package';
@@ -30,6 +30,19 @@ import LogOut from '~icons/lucide/log-out';
 	];
 
 	let menuOpen = false;
+
+	// Petit chiffre des messages non lus : mis à jour toutes les minutes,
+	// et juste après la lecture d'un message (en revenant de sa page)
+	let unreadTimer: ReturnType<typeof setInterval> | undefined;
+	onMount(() => {
+		unreadTimer = setInterval(() => {
+			if (document.visibilityState === 'visible') invalidate('app:messages');
+		}, 60_000);
+	});
+	onDestroy(() => unreadTimer && clearInterval(unreadTimer));
+	afterNavigate(({ from }) => {
+		if (from?.url.pathname.startsWith('/dashboard/messages/')) invalidate('app:messages');
+	});
 	onNavigate((_) => {
 		menuOpen = false;
 	});
@@ -113,8 +126,9 @@ import LogOut from '~icons/lucide/log-out';
 			</div>
 			<Drawer.Root bind:open={menuOpen}>
 				<Drawer.Trigger asChild let:builder>
-					<Button builders={[builder]} size="icon" variant="ghost" class="text-white hover:bg-white/10 hover:text-white">
+					<Button builders={[builder]} size="icon" variant="ghost" class="relative text-white hover:bg-white/10 hover:text-white">
 						<MenuIcon class="h-5 w-5" />
+						{#if data.unreadMessages > 0}<span class="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold text-[#7A4F60]">{data.unreadMessages}</span>{/if}
 						<span class="sr-only">Menu</span>
 					</Button>
 				</Drawer.Trigger>
