@@ -12,6 +12,8 @@ import {
     EmailDeliveryNotice,
     EmailSignature,
     amountRows,
+    rentalRows,
+    rentalNotice,
 } from './components';
 import { EMAIL_SPACING } from './styles';
 import type { OrderEmailExtras } from './order-extras';
@@ -56,10 +58,11 @@ export function OrderPendingVerificationClientEmail({
     const header = EmailHeader({ logoUrl: shopLogo, logoAlt: shopName, type: 'customer', shopColor });
     const isEmail = extras?.deliveryMode === 'email';
 
-    const title = EmailTitle('Merci pour votre commande !');
+    const isRental = !!pickupDateEnd;
+    const title = EmailTitle(isRental ? 'Merci pour votre réservation !' : 'Merci pour votre commande !');
 
     const intro = EmailParagraph(
-        `Bonjour ${customerName},<br /><br />Nous avons bien reçu votre commande chez <strong>${shopName}</strong> et nous vous en remercions. Nous vérifions votre paiement et vous confirmons sa prise en charge par e-mail dans les plus brefs délais.`
+        `Bonjour ${customerName},<br /><br />Nous avons bien reçu votre ${isRental ? 'demande de location' : 'commande'} chez <strong>${shopName}</strong> et nous vous en remercions. Nous vérifions votre paiement et vous confirmons sa prise en charge par e-mail dans les plus brefs délais.`
     );
 
     const payment = EmailNotice(
@@ -70,9 +73,11 @@ export function OrderPendingVerificationClientEmail({
 
     const details = EmailTable([
         { label: 'Article', value: productName },
-        isEmail
-            ? { label: 'Envoi prévu', value: `par e-mail, au plus tard le ${formatDateTimeForEmail(pickupDate, null)}` }
-            : { label: pickupDateEnd ? 'Réservation' : 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) },
+        ...(isRental
+            ? rentalRows(pickupDate, pickupTime, pickupDateEnd, extras)
+            : [isEmail
+                ? { label: 'Envoi prévu', value: `par e-mail, au plus tard le ${formatDateTimeForEmail(pickupDate, null)}` }
+                : { label: 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) }]),
         ...amountRows(totalAmount, paidAmount),
     ]);
 
@@ -93,6 +98,7 @@ export function OrderPendingVerificationClientEmail({
             ${EmailOrderVisuals(extras, productName)}
             ${details}
             ${EmailDeliveryNotice(extras, 'pending', shopColor)}
+            ${isRental ? rentalNotice(totalAmount, paidAmount, pickupDateEnd, extras, 'client', shopColor) : ''}
             ${cta}
             ${EmailSignature(shopName)}
             ${footer}

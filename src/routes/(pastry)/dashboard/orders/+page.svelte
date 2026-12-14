@@ -472,7 +472,7 @@
 													{order.pickup_date_end ? 'Réservation : ' : 'Récupération : '}
 													<span class="font-medium text-foreground">
 														{#if order.pickup_date_end}
-															Du {formatDate(order.pickup_date)} au {formatDate(order.pickup_date_end)}
+															Du {formatDate(order.pickup_date)}{order.pickup_time ? ' à ' + order.pickup_time.substring(0, 5) : ''} au {formatDate(order.pickup_date_end)}{order.customization_data?.['Heure de restitution']?.value ? ' à ' + order.customization_data['Heure de restitution'].value : ''}
 														{:else}
 															{formatDate(order.pickup_date)}
 															{#if order.pickup_time}

@@ -86,7 +86,7 @@ export class EmailService {
             const { data, error } = await resend.emails.send({
                 from: 'Jennynbevent <contact@jennynbevent.com>',
                 to: [customerEmail],
-                subject: `Votre commande est confirmée – ${productName}`,
+                subject: `${pickupDateEnd ? 'Votre location est confirmée' : 'Votre commande est confirmée'} – ${productName}`,
                 html: OrderConfirmationEmail({
                     customerName,
                     shopName,
@@ -163,7 +163,7 @@ export class EmailService {
                 from: 'Jennynbevent <contact@jennynbevent.com>',
                 to: [customerEmail],
                 ...(extras?.attachments?.length ? { attachments: extras.attachments } : {}),
-                subject: `Votre commande est prête ! - ${productName}`,
+                subject: `${pickupDateEnd ? 'Votre location est prête !' : 'Votre commande est prête !'} - ${productName}`,
                 html: OrderReadyEmail({
                     customerName,
                     shopName,
@@ -241,7 +241,7 @@ export class EmailService {
             const { data, error } = await resend.emails.send({
                 from: 'Jennynbevent <contact@jennynbevent.com>',
                 to: [customerEmail],
-                subject: `Merci pour votre commande – ${productName}`,
+                subject: `${pickupDateEnd ? 'Merci pour votre réservation' : 'Merci pour votre commande'} – ${productName}`,
                 html: OrderPendingVerificationClientEmail({
                     customerName,
                     shopName,
@@ -325,7 +325,7 @@ export class EmailService {
             const { data, error } = await resend.emails.send({
                 from: 'Jennynbevent <contact@jennynbevent.com>',
                 to: [pastryEmail],
-                subject: `Nouvelle commande - Vérification requise`,
+                subject: pickupDateEnd ? `Nouvelle location - Vérification requise` : `Nouvelle commande - Vérification requise`,
                 html: OrderPendingVerificationPastryEmail({
                     customerName,
                     customerEmail,
@@ -375,6 +375,7 @@ export class EmailService {
         orderId,
         dashboardUrl,
         date,
+        extras,
     }: {
         pastryEmail: string;
         customerName: string;
@@ -390,6 +391,7 @@ export class EmailService {
         orderId: string;
         dashboardUrl: string;
         date: string;
+        extras?: OrderEmailExtras;
     }) {
         // Notification sur l'appli de l'espace boutique (iPad…)
         await sendPushToAll({
@@ -404,7 +406,7 @@ export class EmailService {
             const { data, error } = await resend.emails.send({
                 from: 'Jennynbevent <contact@jennynbevent.com>',
                 to: [pastryEmail],
-                subject: `Nouvelle commande payée – ${productName}`,
+                subject: `${pickupDateEnd ? 'Nouvelle location payée' : 'Nouvelle commande payée'} – ${productName}`,
                 html: OrderNotificationEmail({
                     customerName,
                     customerEmail,
@@ -419,6 +421,7 @@ export class EmailService {
                     orderId,
                     dashboardUrl,
                     date,
+                    extras,
                 })
             });
 

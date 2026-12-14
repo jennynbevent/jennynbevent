@@ -116,6 +116,8 @@
 		depositEnabled = (initialData.deposit_percentage ?? 100) > 0 && (initialData.deposit_percentage ?? 100) < 100;
 		$formData.booking_type = initialData.booking_type || 'pickup';
 		$formData.min_reservation_days = initialData.min_reservation_days ?? 1;
+		$formData.max_reservation_days = initialData.max_reservation_days ?? 0;
+		$formData.caution_amount = initialData.caution_amount ?? 0;
 		$formData.show_delivery_options = !!initialData.show_delivery_options;
 		$formData.show_photo_upload = !!initialData.show_photo_upload;
 		$formData.ship_days = initialData.ship_days ?? null;
@@ -556,7 +558,7 @@
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<Form.Field {form} name="base_price">
 						<Form.Control let:attrs>
-							<Form.Label>Prix de base (€) *</Form.Label>
+							<Form.Label>{$formData.booking_type === 'reservation' ? 'Prix de la location par jour (€) *' : 'Prix de base (€) *'}</Form.Label>
 							<Input
 								{...attrs}
 								bind:value={$formData.base_price}
@@ -732,21 +734,37 @@
 				{/if}
 
 				{#if $formData.booking_type === 'reservation'}
-					<Form.Field {form} name="min_reservation_days">
+					<Form.Field {form} name="max_reservation_days">
 						<Form.Control let:attrs>
-							<Form.Label>Durée minimale de la réservation (jours)</Form.Label>
+							<Form.Label>Durée maximale de la réservation (jours)</Form.Label>
 							<Input
 								{...attrs}
-								bind:value={$formData.min_reservation_days}
+								bind:value={$formData.max_reservation_days}
 								type="number"
 								min="0"
 								max="365"
-								placeholder="1"
+								placeholder="3"
 								inputmode="numeric"
 							/>
 						</Form.Control>
 						<Form.FieldErrors />
-						<Form.Description>La plage choisie par le client (du … au …) devra couvrir au moins ce nombre de jours.</Form.Description>
+						<Form.Description>Le client ne pourra pas choisir plus de jours dans le calendrier. Il paie le prix par jour × le nombre de jours (du 21 au 23 = 3 jours). 0 = sans limite.</Form.Description>
+					</Form.Field>
+					<Form.Field {form} name="caution_amount">
+						<Form.Control let:attrs>
+							<Form.Label>Montant de la caution (€)</Form.Label>
+							<Input
+								{...attrs}
+								bind:value={$formData.caution_amount}
+								type="number"
+								min="0"
+								step="1"
+								placeholder="0"
+								inputmode="decimal"
+							/>
+						</Form.Control>
+						<Form.FieldErrors />
+						<Form.Description>En chèque ou en espèces, à remettre le jour du retrait. Laisse 0 s'il n'y a pas de caution.</Form.Description>
 					</Form.Field>
 				{/if}
 

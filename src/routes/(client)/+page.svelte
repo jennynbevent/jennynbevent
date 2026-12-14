@@ -42,7 +42,7 @@
 		separatorColor: 'rgba(0, 0, 0, 0.3)',
 	};
 
-	type Product = { id: string; name: string; base_price: number; image_url: string | null; category_id: string | null; availability?: string };
+	type Product = { id: string; name: string; base_price: number; image_url: string | null; category_id: string | null; availability?: string; booking_type?: string };
 	type Category = { id: string; name: string; description?: string | null };
 
 	// « Tout voir » : ?categorie=<id> affiche toute la catégorie
@@ -294,7 +294,7 @@
 								{/if}
 							</div>
 							<p class="mt-2 line-clamp-2 text-[15px] font-semibold leading-tight {availabilityBadge(product.availability) ? 'text-neutral-400' : ''}">{product.name}</p>
-							<p class="mt-0.5 text-sm" style={`color: ${availabilityBadge(product.availability) ? '#b5b5b5' : customizations?.button_color || '#BC90A5'};`}>{formatPrice(product.base_price)}</p>
+							<p class="mt-0.5 text-sm" style={`color: ${availabilityBadge(product.availability) ? '#b5b5b5' : customizations?.button_color || '#BC90A5'};`}>{formatPrice(product.base_price)}{product.booking_type === 'reservation' ? ' / jour' : ''}</p>
 						</a>
 					{/each}
 				</div>
@@ -364,7 +364,7 @@
 										{/if}
 									</div>
 									<p class="mt-2 line-clamp-2 text-[15px] font-semibold leading-tight {availabilityBadge(product.availability) ? 'text-neutral-400' : ''}">{product.name}</p>
-									<p class="mt-0.5 text-sm" style={`color: ${availabilityBadge(product.availability) ? '#b5b5b5' : customizations?.button_color || '#BC90A5'};`}>{formatPrice(product.base_price)}</p>
+									<p class="mt-0.5 text-sm" style={`color: ${availabilityBadge(product.availability) ? '#b5b5b5' : customizations?.button_color || '#BC90A5'};`}>{formatPrice(product.base_price)}{product.booking_type === 'reservation' ? ' / jour' : ''}</p>
 								</a>
 							{/each}
 						</div>

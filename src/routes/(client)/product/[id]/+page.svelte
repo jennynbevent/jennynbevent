@@ -297,7 +297,7 @@
 							class="text-xl font-semibold sm:text-2xl"
 							style={`color: ${unavailableLabel ? '#c9b3bd' : customizations?.button_color || '#BC90A5'}; font-weight: 600;`}
 						>
-							{formatPrice(product.base_price)}
+							{formatPrice(product.base_price)}{#if product.booking_type === 'reservation'}<span class="text-base font-semibold"> / jour</span>{/if}
 						</p>
 						{#if product.description}
 							<p
@@ -312,7 +312,7 @@
 							style="font-weight: 400; letter-spacing: -0.01em;"
 						>
 							{#if product.booking_type === 'reservation'}
-								Durée minimale de la réservation : {product.min_reservation_days ?? 1} jour{(product.min_reservation_days ?? 1) > 1 ? 's' : ''}
+								{#if Number(product.max_reservation_days) > 0}Location de {product.max_reservation_days} jour{Number(product.max_reservation_days) > 1 ? 's' : ''} maximum{:else}Location à la journée{/if}
 							{:else}
 								Temps de préparation minimum : {product.min_days_notice || 0} jours
 							{/if}
@@ -324,6 +324,15 @@
 							>
 								Acompte à la commande : {product.deposit_percentage}%
 							</p>
+						{/if}
+						{#if product.booking_type === 'reservation' && Number(product.caution_amount) > 0}
+							<div
+								class="flex gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]"
+								style={`border-color: ${customizations?.button_color || '#BC90A5'}; background-color: ${customizations?.button_color || '#BC90A5'}14;`}
+							>
+								<span>🔐</span>
+								<span><b>Caution de {formatPrice(Number(product.caution_amount))} :</b> à remettre en chèque ou en espèces le jour où vous récupérez le matériel. Elle vous est rendue au retour du matériel en bon état.</span>
+							</div>
 						{/if}
 					</div>
 

@@ -101,7 +101,7 @@ export const load = async ({ locals, parent }) => {
 
     const { data: latestOrders, error: latestOrdersError } = await (locals.supabase as any)
         .from('orders')
-        .select('id, created_at, total_amount, shipping_fee, status, customer_name, customer_email, product_name, customization_data')
+        .select('id, created_at, total_amount, shipping_fee, status, customer_name, customer_email, product_name, customization_data, pickup_date_end')
         .eq('shop_id', shop.id)
         .order('created_at', { ascending: false })
         .limit(5);
@@ -117,11 +117,14 @@ export const load = async ({ locals, parent }) => {
         let delivery: string | null = null;
         if (modeLabel) {
             const m = String(modeLabel);
-            if (/domicile/i.test(m)) delivery = 'Livraison';
+            if (/location/i.test(m)) delivery = 'Retrait (78) · Location';
+            else if (/domicile/i.test(m)) delivery = 'Livraison';
             else if (/point|relais/i.test(m)) delivery = 'Point relais';
             else if (/mail/i.test(m)) delivery = 'Par e-mail';
             else if (/retrait/i.test(m)) delivery = 'Retrait (78)';
             else delivery = m;
+        } else if (o?.pickup_date_end) {
+            delivery = 'Retrait (78) · Location';
         }
         return {
             id: o.id,

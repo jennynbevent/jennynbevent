@@ -1,5 +1,7 @@
 import { formatDateTimeForEmail, generateInstagramEmailRow } from '$lib/utils/email-formatters';
-import { EmailContainer, EmailHeader, EmailFooter, EmailTitle, EmailParagraph, EmailButton, EmailTable, amountRows } from './components';
+import { EmailContainer, EmailHeader, EmailFooter, EmailTitle, EmailParagraph, EmailButton, EmailTable, amountRows, rentalRows, rentalNotice } from './components';
+import type { OrderEmailExtras } from './order-extras';
+import { formatRentalMoment } from '$lib/utils/rental';
 import { EMAIL_SPACING, EMAIL_COLORS, EMAIL_TYPOGRAPHY } from './styles';
 
 interface OrderNotificationProps {
@@ -16,6 +18,7 @@ interface OrderNotificationProps {
     orderId: string;
     dashboardUrl: string;
     date: string;
+    extras?: OrderEmailExtras;
 }
 
 export function OrderNotificationEmail({
@@ -32,6 +35,7 @@ export function OrderNotificationEmail({
     orderId,
     dashboardUrl,
     date,
+    extras,
 }: OrderNotificationProps) {
     const header = EmailHeader({
         logoUrl: undefined,
@@ -39,10 +43,15 @@ export function OrderNotificationEmail({
         type: 'pastry',
     });
 
-    const title = EmailTitle('Nouvelle commande payée 🎉');
+    const isRental = !!pickupDateEnd;
+    const title = EmailTitle(isRental ? 'Nouvelle location payée 📦' : 'Nouvelle commande payée 🎉');
     const pickupLabel = formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd);
 
-    const intro = EmailParagraph(
+    const intro = isRental
+        ? EmailParagraph(
+              `Vous avez reçu une nouvelle location de <strong>${customerName}</strong>, payée par carte : le paiement est garanti et le client a déjà reçu sa confirmation.<br /><br />Elle vous attend dans « À traiter ». Récupération du matériel prévue le <strong>${formatRentalMoment(pickupDate, pickupTime)}</strong>.`
+          )
+        : EmailParagraph(
         `Vous avez reçu une nouvelle commande de <strong>${customerName}</strong>, payée par carte : le paiement est garanti et le client a déjà reçu sa confirmation.<br /><br />Elle vous attend dans « À traiter » : cliquez sur « J'ai reçu le paiement » pour la passer en préparation. À préparer pour le <strong>${pickupLabel}</strong>.`
     );
 
@@ -57,7 +66,9 @@ export function OrderNotificationEmail({
 
     const orderDetails = EmailTable([
         { label: 'Article', value: productName },
-        { label: pickupDateEnd ? 'Information de réservation' : 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) },
+        ...(isRental
+            ? rentalRows(pickupDate, pickupTime, pickupDateEnd, extras, { phone: true })
+            : [{ label: 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) }]),
         ...amountRows(totalAmount, paidAmount, { total: 'Total', paid: 'Acompte reçu' }),
     ]);
 
@@ -86,6 +97,7 @@ export function OrderNotificationEmail({
             ${intro}
             ${customerInfo}
             ${orderDetails}
+            ${isRental ? rentalNotice(totalAmount, paidAmount, pickupDateEnd, extras, 'shop') : ''}
             ${ctaSection}
             ${footer}
         `

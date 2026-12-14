@@ -14,6 +14,8 @@ import {
     amountRows,
     hasBalance,
     euros,
+    rentalRows,
+    rentalNotice,
 } from './components';
 import { EMAIL_SPACING } from './styles';
 import type { OrderEmailExtras } from './order-extras';
@@ -57,25 +59,32 @@ export function OrderConfirmationEmail({
     const isEmail = extras?.deliveryMode === 'email';
     const when = formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd);
 
-    const title = EmailTitle('Votre commande est confirmée');
+    const isRental = !!pickupDateEnd;
+    const title = EmailTitle(isRental ? 'Votre location est confirmée' : 'Votre commande est confirmée');
 
     const next = isEmail
         ? 'Votre fichier prêt à imprimer vous sera envoyé par e-mail sous 48 h maximum.'
         : `Elle sera prête pour le <strong>${when}</strong>.`;
 
     const intro = EmailParagraph(
-        `Bonjour ${customerName},<br /><br />Bonne nouvelle : nous avons bien reçu votre paiement et votre commande est désormais en préparation. ${next}`
+        isRental
+            ? `Bonjour ${customerName},<br /><br />Bonne nouvelle : nous avons bien reçu votre paiement, votre location est réservée.`
+            : `Bonjour ${customerName},<br /><br />Bonne nouvelle : nous avons bien reçu votre paiement et votre commande est désormais en préparation. ${next}`
     );
 
     const details = EmailTable([
         { label: 'Article', value: productName },
-        isEmail
-            ? { label: 'Envoi prévu', value: `par e-mail, au plus tard le ${formatDateTimeForEmail(pickupDate, null)}` }
-            : { label: pickupDateEnd ? 'Réservation' : 'Date de retrait', value: when },
+        ...(isRental
+            ? rentalRows(pickupDate, pickupTime, pickupDateEnd, extras)
+            : [isEmail
+                ? { label: 'Envoi prévu', value: `par e-mail, au plus tard le ${formatDateTimeForEmail(pickupDate, null)}` }
+                : { label: 'Date de retrait', value: when }]),
         ...amountRows(totalAmount, paidAmount, { total: hasBalance(totalAmount, paidAmount) ? 'Total' : 'Total réglé' }),
     ]);
 
-    const balance = hasBalance(totalAmount, paidAmount)
+    const balance = isRental
+        ? rentalNotice(totalAmount, paidAmount, pickupDateEnd, extras, 'client', shopColor)
+        : hasBalance(totalAmount, paidAmount)
         ? EmailNotice(
               'Reste à régler',
               `Le solde de <strong>${euros(totalAmount - paidAmount)}</strong> sera à régler lors du retrait de votre commande.`,

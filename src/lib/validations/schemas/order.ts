@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { uuidSchema, nameSchema, emailSchema, messageSchema, priceSchema, futureDateSchema, timeSlotSchema } from './common';
+import { uuidSchema, nameSchema, emailSchema, messageSchema, priceSchema, futureDateSchema, timeSlotSchema, optionalTimeSlotSchema } from './common';
 import { createDynamicCustomizationSchema } from './form';
 
 /**
@@ -88,6 +88,7 @@ function createBaseOrderSchema(fields: Array<{
         pickup_date: futureDateSchema,
         pickup_time: timeSlotSchema.optional(),
         pickup_date_end: futureDateSchema.optional(),
+        return_time: optionalTimeSlotSchema,
         customization_data: createDynamicCustomizationSchema(fields),
         additional_information: messageSchema.optional(),
         // inspiration_photos géré manuellement côté serveur, pas dans la validation

@@ -7,6 +7,7 @@ import { PUBLIC_SITE_URL } from '$env/static/public';
 import { EMAIL_COLORS, EMAIL_TYPOGRAPHY, EMAIL_SPACING, EMAIL_BORDER_RADIUS, EMAIL_MAX_WIDTH, getShopColors } from './styles';
 import type { OrderEmailExtras } from './order-extras';
 import { PICKUP_ADDRESS, PICKUP_MAPS_URL } from '$lib/utils/delivery';
+import { formatRentalMoment, rentalDays } from '$lib/utils/rental';
 
 interface EmailHeaderProps {
 	logoUrl?: string;
@@ -338,12 +339,16 @@ export function EmailDeliveryNotice(
 ): string {
 	const mode = extras?.deliveryMode;
 	if (mode === 'retrait') {
-		const intro =
-			stage === 'ready'
+		const rental = !!extras?.rental;
+		const intro = rental
+			? stage === 'ready'
+				? 'Le matériel vous attend à l’adresse suivante :'
+				: 'Le matériel sera à récupérer à l’adresse suivante :'
+			: stage === 'ready'
 				? 'Votre commande vous attend à l’adresse suivante :'
 				: 'Votre commande sera à retirer à l’adresse suivante :';
 		return EmailNotice(
-			'Retrait de votre commande',
+			rental ? 'Adresse de retrait' : 'Retrait de votre commande',
 			`${intro}<br /><a href="${PICKUP_MAPS_URL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; text-decoration: underline;">${PICKUP_ADDRESS}</a><br /><span style="color: ${EMAIL_COLORS.neutral[500]}; font-size: 13px;">Merci de vous présenter au créneau choisi lors de votre commande. En cas d’empêchement, répondez simplement à cet e-mail.</span>`,
 			shopColor
 		);
@@ -376,4 +381,50 @@ export function EmailSignature(shopName: string): string {
 			<strong style="color: ${EMAIL_COLORS.neutral[900]};">${shopName}</strong>
 		</p>
 	`;
+}
+
+/** Location : lignes Récupération / Restitution / Durée (+ téléphone pour la boutique) */
+export function rentalRows(
+	pickupDate: string,
+	pickupTime: string | null | undefined,
+	pickupDateEnd: string | null | undefined,
+	extras: OrderEmailExtras | undefined,
+	opts: { phone?: boolean } = {}
+): Array<{ label: string; value: string }> {
+	const rows = [
+		{ label: 'Récupération', value: formatRentalMoment(pickupDate, pickupTime) },
+		{ label: 'Restitution', value: formatRentalMoment(pickupDateEnd || pickupDate, extras?.rental?.returnTime) },
+	];
+	const days = extras?.rental?.days || rentalDays(pickupDate, pickupDateEnd);
+	rows.push({
+		label: 'Durée',
+		value: extras?.rental?.durationLabel || `${days} jour${days > 1 ? 's' : ''}`,
+	});
+	if (opts.phone && extras?.customerPhone) rows.push({ label: 'Téléphone', value: extras.customerPhone });
+	return rows;
+}
+
+/** Location : à prévoir (client) ou à encaisser (boutique) le jour de la récupération */
+export function rentalNotice(
+	totalAmount: number,
+	paidAmount: number | null | undefined,
+	pickupDateEnd: string | null | undefined,
+	extras: OrderEmailExtras | undefined,
+	audience: 'client' | 'shop',
+	shopColor?: string | null
+): string {
+	const balance = hasBalance(totalAmount, paidAmount) ? (Number(totalAmount) || 0) - (Number(paidAmount) || 0) : 0;
+	const caution = extras?.rental?.caution || 0;
+	const parts: string[] = [];
+	if (balance > 0) parts.push(`le solde de <strong>${euros(balance)}</strong> en espèces`);
+	if (caution > 0) parts.push(`la caution de <strong>${euros(caution)}</strong> en chèque ou en espèces`);
+	const back = formatRentalMoment(pickupDateEnd, extras?.rental?.returnTime);
+	if (audience === 'shop') {
+		if (!parts.length) return '';
+		return EmailNotice('À encaisser à la remise du matériel', parts.join(' + ').replace(/^l/, 'L') + '.', shopColor);
+	}
+	let html = parts.length ? `Merci de prévoir ${parts.join(' et ')}.` : '';
+	if (caution > 0) html += ' La caution vous est rendue au retour du matériel en bon état.';
+	if (back) html += `${html ? '<br />' : ''}Merci de rapporter le matériel le <strong>${back}</strong>.`;
+	return html ? EmailNotice('À prévoir le jour de la récupération', html, shopColor) : '';
 }

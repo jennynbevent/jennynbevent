@@ -1,5 +1,5 @@
 import { formatDateTimeForEmail } from '$lib/utils/email-formatters';
-import { EmailContainer, EmailHeader, EmailFooter, EmailTitle, EmailParagraph, EmailButton, EmailTable, EmailOrderVisuals, amountRows, euros } from './components';
+import { EmailContainer, EmailHeader, EmailFooter, EmailTitle, EmailParagraph, EmailButton, EmailTable, EmailOrderVisuals, amountRows, euros, rentalRows, rentalNotice } from './components';
 import type { OrderEmailExtras } from './order-extras';
 import { EMAIL_SPACING, EMAIL_COLORS, EMAIL_TYPOGRAPHY } from './styles';
 
@@ -44,10 +44,11 @@ export function OrderPendingVerificationPastryEmail({
         type: 'pastry',
     });
 
-    const title = EmailTitle('Nouvelle commande - Action requise');
+    const isRental = !!pickupDateEnd;
+    const title = EmailTitle(isRental ? 'Nouvelle location - Action requise' : 'Nouvelle commande - Action requise');
 
     const intro = EmailParagraph(
-        `Vous avez reçu une nouvelle commande de <strong>${customerName}</strong>.<br /><br /><strong>Vérifiez la réception du paiement avant de commencer la préparation.</strong>`
+        `Vous avez reçu une nouvelle ${isRental ? 'location' : 'commande'} de <strong>${customerName}</strong>.<br /><br /><strong>Vérifiez la réception du paiement avant de ${isRental ? 'confirmer la réservation' : 'commencer la préparation'}.</strong>`
     );
 
     const warning = `
@@ -72,8 +73,10 @@ export function OrderPendingVerificationPastryEmail({
 
     const orderDetails = EmailTable([
         { label: 'Article', value: productName },
-        { label: pickupDateEnd ? 'Information de réservation' : 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) },
-        ...(extras?.deliveryMode ? [{ label: 'Remise', value: extras.deliveryMode === 'email' ? 'Par e-mail (fichier à imprimer, sous 48 h)' : extras.deliveryMode === 'relais' ? 'Envoi Colissimo' : 'Retrait à Andrésy' }] : []),
+        ...(isRental
+            ? [...rentalRows(pickupDate, pickupTime, pickupDateEnd, extras, { phone: true }), { label: 'Remise', value: 'Retrait à Andrésy (78) · Location' }]
+            : [{ label: 'Date de retrait', value: formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd) },
+               ...(extras?.deliveryMode ? [{ label: 'Remise', value: extras.deliveryMode === 'email' ? 'Par e-mail (fichier à imprimer, sous 48 h)' : extras.deliveryMode === 'relais' ? 'Envoi Colissimo' : 'Retrait à Andrésy' }] : [])]),
         ...amountRows(totalAmount, paidAmount, { total: 'Total', paid: 'Acompte à vérifier' }),
     ]);
 
@@ -110,6 +113,7 @@ export function OrderPendingVerificationPastryEmail({
             ${EmailOrderVisuals(extras, productName)}
             ${customerInfo}
             ${orderDetails}
+            ${isRental ? rentalNotice(totalAmount, paidAmount, pickupDateEnd, extras, 'shop') : ''}
             ${ctaSection}
             ${footerWithRef}
         `

@@ -7,6 +7,7 @@
 	import { Copy, Check, ArrowLeft, AlertCircle, Lock } from 'lucide-svelte';
 	import SocialMediaIcons from '$lib/components/client/social-media-icons.svelte';
 	import { hasDeposit, amountDueNow } from '$lib/utils/deposit';
+	import { getRentalInfo, RENTAL_KEYS, RENTAL_MODE_LABEL, rentalDays } from '$lib/utils/rental';
 
 	export let data;
 
@@ -25,6 +26,14 @@
 	// Montant à payer : le total, sauf si un acompte est activé sur l'article (1 à 99 %)
 	$: withDeposit = hasDeposit(data.product?.deposit_percentage);
 	$: depositAmount = amountDueNow(data.orderData.total_amount, data.product?.deposit_percentage);
+	// Location : prix × jours, heures, caution, solde en espèces
+	$: rental = data.orderData.pickup_date_end ? getRentalInfo(data.orderData.customization_data) : null;
+	$: rentalHidden = rental ? ['Mode de remise', ...Object.values(RENTAL_KEYS)] : [];
+	$: rentalDayCount = rental ? rental.days || rentalDays(data.orderData.pickup_date, data.orderData.pickup_date_end) : 0;
+	function rentalMoment(d: string, t?: string | null) {
+		const s = new Date(String(d).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+		return s.charAt(0).toUpperCase() + s.slice(1) + (t ? ' à ' + String(t).slice(0, 5) : '');
+	}
 
 	let copySuccess = false;
 	let copyWeroSuccess = false;
@@ -554,6 +563,24 @@
 						</span>
 					</div>
 
+					{#if rental}
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Récupération :</span>
+							<span class="text-sm text-neutral-900 text-right whitespace-nowrap">{rentalMoment(data.orderData.pickup_date, data.orderData.pickup_time)}</span>
+						</div>
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Restitution :</span>
+							<span class="text-sm text-neutral-900 text-right whitespace-nowrap">{rentalMoment(data.orderData.pickup_date_end, rental.returnTime)}</span>
+						</div>
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Prix :</span>
+							<span class="text-sm text-neutral-900 text-right whitespace-nowrap">{formatPrice(rental.unitPrice ?? data.product.base_price)} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}</span>
+						</div>
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Remise :</span>
+							<span class="text-sm text-neutral-900 text-right">{RENTAL_MODE_LABEL}</span>
+						</div>
+					{:else}
 					<!-- Prix de base -->
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">
@@ -582,10 +609,11 @@
 							{/if}
 						</span>
 					</div>
+					{/if}
 
 					<!-- Options de personnalisation -->
 					{#if data.orderData.customization_data && Object.keys(data.orderData.customization_data).length > 0}
-						{#each Object.entries(data.orderData.customization_data) as [fieldLabel, fieldData]}
+						{#each Object.entries(data.orderData.customization_data).filter(([k]) => !rentalHidden.includes(k)) as [fieldLabel, fieldData]}
 							{@const displayData = displayCustomizationOption(
 								fieldLabel,
 								fieldData,
@@ -664,6 +692,12 @@
 								<span>Acompte à payer aujourd'hui :</span>
 								<span class="whitespace-nowrap">{formatPrice(depositAmount)}</span>
 							</div>
+							{#if rental}
+								<div class="mt-2 flex items-center justify-between gap-2 text-sm">
+									<span class="font-semibold text-neutral-700" style="font-weight: 600;">Reste à régler au retrait :</span>
+									<span class="whitespace-nowrap text-neutral-900">{formatPrice(data.orderData.total_amount - depositAmount)} <b>en espèces</b></span>
+								</div>
+							{/if}
 						{:else}
 							<!-- Total à payer -->
 							<div
@@ -672,6 +706,12 @@
 							>
 								<span>Total à payer :</span>
 								<span class="whitespace-nowrap">{formatPrice(depositAmount)}</span>
+							</div>
+						{/if}
+						{#if rental && rental.caution > 0}
+							<div class="mt-4 flex gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${data.customizations?.button_color || '#BC90A5'}; background-color: ${data.customizations?.button_color || '#BC90A5'}14;`}>
+								<span>🔐</span>
+								<span><b>Caution de {formatPrice(rental.caution)}</b> en chèque ou en espèces, obligatoire le jour du retrait du matériel.</span>
 							</div>
 						{/if}
 						</div>

@@ -54,6 +54,8 @@
 			deposit_percentage: product?.deposit_percentage ?? 100,
 			booking_type: product?.booking_type ?? 'pickup',
 			min_reservation_days: product?.min_reservation_days ?? 1,
+			max_reservation_days: product?.max_reservation_days ?? 0,
+			caution_amount: product?.caution_amount ?? 0,
 			image_url: product?.image_url,
 			images: productImages,
 			customizationFields: customizationFields,

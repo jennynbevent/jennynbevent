@@ -5,6 +5,7 @@ import { zod } from 'sveltekit-superforms/adapters';
 import { createLocalDynamicSchema, createCartSchema } from './schema';
 import { buildSelectedOptions, totalWithOptions, optionLines, REMISE_EMAIL } from '$lib/cart/options';
 import { ErrorLogger } from '$lib/services/error-logging';
+import { RENTAL_KEYS, RENTAL_MODE_LABEL, rentalDays, euro } from '$lib/utils/rental';
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 	try {
@@ -87,6 +88,20 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 				.single();
 			if (!phError && ph) showPhotoUpload = !!ph.show_photo_upload;
 		}
+		// Location : durée maximale et caution (colonnes ajoutées séparément : ignorées si absentes)
+		let maxReservationDays = 0;
+		let cautionAmount = 0;
+		{
+			const { data: rent, error: rentError } = await (locals.supabaseServiceRole as any)
+				.from('products')
+				.select('max_reservation_days, caution_amount')
+				.eq('id', product.id)
+				.single();
+			if (!rentError && rent) {
+				maxReservationDays = Number(rent.max_reservation_days) || 0;
+				cautionAmount = Number(rent.caution_amount) || 0;
+			}
+		}
 		// Disponibilité (Bientôt de retour / Indisponible) et délai d'envoi
 		let availability = 'available';
 		let shipDays: number | null = null;
@@ -105,7 +120,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 		const dynamicSchema = createLocalDynamicSchema(customFields || []);
 		return {
 			shop,
-			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, ship_days: shipDays },
+			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, ship_days: shipDays, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
 			productImages,
 			customForm,
 			customFields: customFields || [],
@@ -245,7 +260,7 @@ export const actions: Actions = {
 
 			const { data: product, error: productError } = await (locals.supabaseServiceRole as any)
 				.from('products')
-				.select('id, name, description, base_price, form_id, booking_type, min_days_notice, min_reservation_days')
+				.select('id, name, description, base_price, form_id, booking_type, min_days_notice, min_reservation_days, deposit_percentage')
 				.eq('id', productId)
 				.eq('shop_id', shop.id)
 				.eq('is_active', true)
@@ -254,6 +269,14 @@ export const actions: Actions = {
 			if (productError || !product) throw error(404, 'Produit non trouvé');
 
 			const bookingType = product.booking_type || 'pickup';
+			if (bookingType === 'reservation') {
+				const { data: rent, error: rentError } = await (locals.supabaseServiceRole as any)
+					.from('products')
+					.select('max_reservation_days, caution_amount')
+					.eq('id', product.id)
+					.single();
+				if (!rentError && rent) Object.assign(product, rent);
+			}
 
 			let showDeliveryOptions = false;
 			{
@@ -287,6 +310,7 @@ export const actions: Actions = {
 				pickup_date,
 				pickup_time,
 				pickup_date_end,
+				return_time,
 				additional_information,
 				customization_data,
 				delivery_mode,
@@ -310,7 +334,24 @@ export const actions: Actions = {
 				if (new Date(pickup_date + 'T12:00:00Z') < minStart) {
 					return fail(400, { form, error: `La réservation doit commencer au moins ${product.min_days_notice || 0} jour(s) à l'avance.` });
 				}
-				const minDays = (product as any).min_reservation_days ?? 0;
+				if (!customer_phone || !String(customer_phone).trim()) {
+					setError(form, '', 'Le numéro de téléphone est obligatoire pour une location.');
+					return fail(400, { form });
+				}
+				if (!pickup_time) {
+					setError(form, '', 'Veuillez choisir une heure de récupération.');
+					return fail(400, { form });
+				}
+				if (!return_time) {
+					setError(form, '', 'Veuillez choisir une heure de restitution.');
+					return fail(400, { form });
+				}
+				const maxDays = (product as any).max_reservation_days ?? 0;
+				if (maxDays > 0 && rentalDays(pickup_date, pickup_date_end) > maxDays) {
+					setError(form, '', `La location est limitée à ${maxDays} jour(s) maximum.`);
+					return fail(400, { form });
+				}
+				const minDays = 0; // la durée minimale est remplacée par la durée maximale
 				if (minDays > 0 && pickup_date && pickup_date_end) {
 					const durationDays = 1 + Math.round((new Date(pickup_date_end).getTime() - new Date(pickup_date).getTime()) / (24 * 60 * 60 * 1000));
 					if (durationDays < minDays) {
@@ -410,10 +451,43 @@ export const actions: Actions = {
 				};
 			}
 
-			let totalPrice = product.base_price || 0;
+			// Location : prix par jour × nombre de jours + infos (restitution, caution, solde en espèces)
+			const isRental = bookingType === 'reservation';
+			const days = isRental ? rentalDays(pickup_date, pickup_date_end) : 1;
+			let totalPrice = (product.base_price || 0) * days;
 			Object.values(selectedOptions).forEach((val: any) => {
 				if (val?.price !== undefined) totalPrice += val.price || 0;
 			});
+			if (isRental) {
+				const base = { type: 'short-text', price: 0, fieldType: 'short-text' };
+				selectedOptions['Mode de remise'] = { ...base, value: RENTAL_MODE_LABEL, fieldId: 'delivery_mode' };
+				selectedOptions[RENTAL_KEYS.duration] = {
+					...base,
+					value: `${days} jour${days > 1 ? 's' : ''} × ${euro(product.base_price || 0)}`,
+					fieldId: 'rental_duration',
+					days,
+					unit_price: product.base_price || 0
+				};
+				selectedOptions[RENTAL_KEYS.returnTime] = { ...base, value: String(return_time).slice(0, 5), fieldId: 'rental_return_time' };
+				const caution = Number((product as any).caution_amount) || 0;
+				if (caution > 0) {
+					selectedOptions[RENTAL_KEYS.caution] = {
+						...base,
+						value: `${euro(caution)} en chèque ou en espèces, à remettre au retrait`,
+						fieldId: 'rental_caution',
+						amount: caution
+					};
+				}
+				const pct = Number((product as any).deposit_percentage ?? 100);
+				if (pct > 0 && pct < 100) {
+					const due = Math.round(totalPrice * pct) / 100;
+					selectedOptions[RENTAL_KEYS.balance] = {
+						...base,
+						value: `${euro(totalPrice - due)} en espèces`,
+						fieldId: 'rental_balance'
+					};
+				}
+			}
 
 			const { data: orderRefData, error: orderRefError } = await (locals.supabaseServiceRole as any).rpc(
 				'generate_order_ref'
@@ -436,7 +510,7 @@ export const actions: Actions = {
 				customer_phone,
 				customer_instagram,
 				pickup_date: selectedDate,
-				pickup_time: bookingType === 'reservation' || isEmailDelivery ? null : pickup_time,
+				pickup_time: isEmailDelivery ? null : pickup_time || null,
 				additional_information,
 				customization_data: selectedOptions,
 				total_amount: totalPrice,

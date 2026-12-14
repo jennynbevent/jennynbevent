@@ -14,6 +14,8 @@
 	export let unavailabilities: { start_date: string; end_date: string }[] = [];
 	export let datesWithLimitReached: string[] = [];
 	export let minReservationDays: number = 0;
+	/** Durée maximale (jours, du … au … inclus). 0 = sans limite */
+	export let maxReservationDays: number = 0;
 	export let reservedRanges: Array<{ start_date: string; end_date: string }> = [];
 
 	const dispatch = createEventDispatcher<{
@@ -93,12 +95,17 @@
 			},
 			autoUpdateInput: true,
 			autoApply: true,
+			...(maxReservationDays > 0 ? { maxSpan: { days: maxReservationDays - 1 } } : {}),
 			isInvalidDate,
 			opens: 'left' as const,
 		};
 
 		const callback = (start: any, end: any) => {
-			const durationDays = 1 + end.diff(start, 'days');
+			const durationDays = 1 + end.clone().startOf('day').diff(start.clone().startOf('day'), 'days');
+			if (maxReservationDays > 0 && durationDays > maxReservationDays) {
+				dispatch('invalidRange', { message: `La location est limitée à ${maxReservationDays} jour(s) maximum.` });
+				return;
+			}
 			if (minReservationDays > 0 && durationDays < minReservationDays) {
 				const prevStart = selectedStartDate ? moment(selectedStartDate, 'YYYY-MM-DD') : minDate.clone();
 				let prevEnd = selectedEndDate ? moment(selectedEndDate, 'YYYY-MM-DD') : minDate.clone();

@@ -344,6 +344,7 @@ async function finalizeProduct(admin: SupabaseClient, orderRef: string, paidAmou
 				orderId: order.id,
 				dashboardUrl: `${PUBLIC_SITE_URL}/dashboard/orders/${order.id}`,
 				date: new Date().toLocaleDateString('fr-FR'),
+				extras,
 			});
 		}
 	} catch (e) {

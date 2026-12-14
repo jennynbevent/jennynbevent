@@ -80,7 +80,16 @@ export const productBaseSchema = z.object({
             return val;
         },
         z.number().int().min(0, 'Minimum 0').max(365, 'Maximum 365 jours').default(1).optional()
-    )
+    ),
+    // Location : nombre de jours maximum (0 = sans limite) et caution à remettre au retrait
+    max_reservation_days: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 0 : typeof val === 'string' ? Number(val.replace(',', '.')) : val),
+        z.number().int('Nombre de jours entier').min(0, 'Minimum 0').max(365, 'Maximum 365 jours')
+    ).default(0),
+    caution_amount: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 0 : typeof val === 'string' ? Number(val.replace(',', '.')) : val),
+        z.number().min(0, 'Montant positif').max(100000, 'Montant trop élevé')
+    ).default(0)
 });
 
 // Création d'un nouveau produit
@@ -103,6 +112,8 @@ export const updateProductSchema = productBaseSchema.pick({
     deposit_percentage: true,
     booking_type: true,
     min_reservation_days: true,
+    max_reservation_days: true,
+    caution_amount: true,
     show_delivery_options: true,
     show_photo_upload: true,
     parcel_size: true,

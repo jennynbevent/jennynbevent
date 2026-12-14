@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { hasDeposit, amountDueNow } from '$lib/utils/deposit';
+	import { rentalDays } from '$lib/utils/rental';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import * as Form from '$lib/components/ui/form';
@@ -112,8 +113,24 @@
 
 	let dateRangeError = '';
 
+	// Location : prix par jour × nombre de jours (du … au … inclus)
+	$: rentalDayCount = isReservation && $formData.pickup_date ? rentalDays($formData.pickup_date, $formData.pickup_date_end || $formData.pickup_date) : 1;
+	$: maxRentalDays = Number(product?.max_reservation_days) || 0;
+	$: cautionAmount = Number(product?.caution_amount) || 0;
+	$: rentalMissing = !isReservation
+		? ''
+		: !$formData.pickup_date_end
+			? 'Choisissez vos dates de location.'
+			: !$formData.pickup_time
+				? "Choisissez l'heure de récupération."
+				: !$formData.return_time
+					? "Choisissez l'heure de restitution."
+					: !String($formData.customer_phone || '').trim()
+						? 'Indiquez votre numéro de téléphone.'
+						: '';
+
 	$: totalPrice = (() => {
-		let total = product.base_price || 0;
+		let total = (product.base_price || 0) * (isReservation ? rentalDayCount : 1);
 
 		// Ajouter les prix des options sélectionnées
 		customFields.forEach((field) => {
@@ -159,6 +176,60 @@
 			// URL interne - utiliser goto() pour rester dans la PWA
 			goto(url);
 		}
+	}
+
+	// Location : heures de récupération (1er jour) et de restitution (dernier jour)
+	let rentalStartSlots: string[] = [];
+	let rentalEndSlots: string[] = [];
+	let rentalSlotsLoading = false;
+	let lastRentalKey = '';
+	async function fetchFreeSlots(date: string): Promise<string[]> {
+		const dayOfWeek = new Date(date).getDay();
+		const availability = availabilities.find((a) => a.day === dayOfWeek);
+		if (!availability || !availability.is_open || !availability.start_time || !availability.end_time || !availability.interval_time) return [];
+		try {
+			const response = await fetch(`/api/get-free-pickup-slots`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					shop_id: shop.id,
+					pickup_date: date,
+					start_time: availability.start_time,
+					end_time: availability.end_time,
+					interval_time: availability.interval_time,
+					break_start_time: availability.break_start_time ?? null,
+					break_end_time: availability.break_end_time ?? null,
+				}),
+			});
+			if (!response.ok) return [];
+			const data = await response.json();
+			return data.timeSlots || [];
+		} catch {
+			return [];
+		}
+	}
+	async function loadRentalSlots(start: string, end: string) {
+		rentalSlotsLoading = true;
+		const [a, b] = await Promise.all([fetchFreeSlots(start), fetchFreeSlots(end)]);
+		rentalStartSlots = a;
+		rentalEndSlots = b;
+		if ($formData.pickup_time && !a.includes($formData.pickup_time)) $formData.pickup_time = undefined;
+		if ($formData.return_time && !b.includes($formData.return_time)) $formData.return_time = undefined;
+		rentalSlotsLoading = false;
+	}
+	$: if (isReservation && $formData.pickup_date && $formData.pickup_date_end) {
+		const key = $formData.pickup_date + '|' + $formData.pickup_date_end;
+		if (key !== lastRentalKey) {
+			lastRentalKey = key;
+			loadRentalSlots($formData.pickup_date, $formData.pickup_date_end);
+		}
+	}
+	function longDate(d: string) {
+		return new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+	}
+	function shortDate(d: string) {
+		const s = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+		return s.charAt(0).toUpperCase() + s.slice(1);
 	}
 
 	// Fonction pour charger les créneaux horaires disponibles
@@ -279,7 +350,6 @@
 	}
 	$: if (isReservation) {
 		availableTimeSlots = [];
-		selectedTimeSlot = '';
 	}
 
 	// Fonction pour formater le prix
@@ -511,11 +581,14 @@
 						{datesWithLimitReached}
 						{reservedRanges}
 						minDaysNotice={product.min_days_notice}
-						minReservationDays={product?.min_reservation_days ?? 0}
+						minReservationDays={0}
+						maxReservationDays={maxRentalDays}
 						on:startSelected={(e) => {
 							dateRangeError = '';
 							$formData.pickup_date = e.detail;
 							$formData.pickup_date_end = '';
+							$formData.pickup_time = undefined;
+							$formData.return_time = undefined;
 						}}
 						on:endSelected={(e) => {
 							dateRangeError = '';
@@ -530,12 +603,52 @@
 							{dateRangeError}
 						</p>
 					{/if}
-					{#if product?.min_reservation_days > 0 && !dateRangeError}
+					{#if maxRentalDays > 0 && !dateRangeError}
 						<p class="text-sm text-muted-foreground">
-							Réservation d'au moins {product.min_reservation_days} jour(s).
+							{maxRentalDays} jour{maxRentalDays > 1 ? 's' : ''} maximum
 						</p>
 					{/if}
 				</div>
+				{#if $formData.pickup_date && $formData.pickup_date_end}
+					{#if rentalSlotsLoading}
+						<p class="text-sm text-neutral-500">Chargement des horaires…</p>
+					{:else}
+						<div class="space-y-2">
+							{#if rentalStartSlots.length > 0}
+								<TimeSlotSelector
+									timeSlots={rentalStartSlots}
+									selectedTime={$formData.pickup_time || ''}
+									disabled={isFormDisabled}
+									required={true}
+									label={`Heure de récupération · ${longDate($formData.pickup_date)}`}
+									{customizations}
+									on:change={(event) => {
+										$formData.pickup_time = event.detail.value;
+									}}
+								/>
+							{:else}
+								<p class="text-sm text-destructive">Aucune heure de récupération disponible le {longDate($formData.pickup_date)}. Choisissez une autre date de début.</p>
+							{/if}
+						</div>
+						<div class="space-y-2">
+							{#if rentalEndSlots.length > 0}
+								<TimeSlotSelector
+									timeSlots={rentalEndSlots}
+									selectedTime={$formData.return_time || ''}
+									disabled={isFormDisabled}
+									required={true}
+									label={`Heure de restitution · ${longDate($formData.pickup_date_end)}`}
+									{customizations}
+									on:change={(event) => {
+										$formData.return_time = event.detail.value;
+									}}
+								/>
+							{:else}
+								<p class="text-sm text-destructive">Aucune heure de restitution disponible le {longDate($formData.pickup_date_end)}. Choisissez une autre date de fin.</p>
+							{/if}
+						</div>
+					{/if}
+				{/if}
 			{:else}
 				<div class="space-y-2">
 					<Form.Field {form} name="pickup_date">
@@ -681,12 +794,13 @@
 				<div class="space-y-2">
 					<Form.Field {form} name="customer_phone">
 						<Form.Control let:attrs>
-							<Form.Label>Numéro de téléphone (facultatif)</Form.Label>
+							<Form.Label>{isReservation ? 'Numéro de téléphone *' : 'Numéro de téléphone (facultatif)'}</Form.Label>
 							<Input
 								{...attrs}
 								id="phone"
 								type="tel"
 								placeholder="06 12 34 56 78"
+								required={isReservation}
 								disabled={isFormDisabled}
 								style={customStyles.inputBackgroundStyle}
 								bind:value={$formData.customer_phone}
@@ -747,7 +861,16 @@
 							</div>
 						{/if}
 					{/if}
-					{#if $formData.pickup_date && !isEmailDelivery}
+					{#if isReservation && $formData.pickup_date && $formData.pickup_date_end}
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Récupération :</span>
+							<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>{shortDate($formData.pickup_date)}{$formData.pickup_time ? ' à ' + $formData.pickup_time.slice(0, 5) : ''}</span>
+						</div>
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Restitution :</span>
+							<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>{shortDate($formData.pickup_date_end)}{$formData.return_time ? ' à ' + $formData.return_time.slice(0, 5) : ''}</span>
+						</div>
+					{:else if $formData.pickup_date && !isEmailDelivery}
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-neutral-700" style="font-weight: 600;">
 								{isReservation ? 'Information de location :' : isEmailDelivery ? 'Date souhaitée :' : 'Date de récupération :'}
@@ -771,12 +894,25 @@
 							</span>
 						</div>
 					{/if}
+					{#if isReservation}
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Prix :</span>
+							<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>
+								{formatPrice(product.base_price)} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}
+							</span>
+						</div>
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Remise :</span>
+							<span class="text-right text-neutral-900" style={customStyles.textStyle}>Retrait à Andrésy (78) · Location</span>
+						</div>
+					{:else}
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-semibold text-neutral-700" style="font-weight: 600;">Article :</span>
 						<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>
 							{formatPrice(product.base_price)}
 						</span>
 					</div>
+					{/if}
 					{#if $formData.customer_name}
 						<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
 							<span class="break-words font-semibold text-neutral-700" style="font-weight: 600;">Nom :</span>
@@ -897,16 +1033,31 @@
 						<span>{hasDeposit(product?.deposit_percentage) ? "Acompte à payer aujourd'hui :" : 'Total à payer :'}</span>
 						<span class="text-right whitespace-nowrap">{formatPrice(amountDueNow(totalPrice, product?.deposit_percentage))}</span>
 					</div>
+					{#if isReservation && hasDeposit(product?.deposit_percentage)}
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Reste à régler au retrait :</span>
+							<span class="text-right text-neutral-900 whitespace-nowrap">{formatPrice(totalPrice - amountDueNow(totalPrice, product?.deposit_percentage))} <b>en espèces</b></span>
+						</div>
+					{/if}
+					{#if isReservation && cautionAmount > 0}
+						<div class="flex gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${customizations?.button_color || '#BC90A5'}; background-color: ${customizations?.button_color || '#BC90A5'}14;`}>
+							<span>🔐</span>
+							<span><b>Caution de {formatPrice(cautionAmount)}</b> en chèque ou en espèces, obligatoire le jour du retrait du matériel.</span>
+						</div>
+					{/if}
 				</div>
 			</div>
 		</div>
 
 		<!-- Section 5: Boutons d'action -->
+		{#if rentalMissing && $page.url.searchParams.get('preview') !== 'true'}
+			<p class="text-center text-sm text-neutral-500">{rentalMissing}</p>
+		{/if}
 		<div class="flex gap-2">
 			{#if $page.url.searchParams.get('preview') !== 'true'}
 				<Button
 					type="submit"
-					disabled={$submitting || isFormDisabled}
+					disabled={$submitting || isFormDisabled || !!rentalMissing}
 					class="flex-1 rounded-xl"
 					style={customStyles.buttonStyle}
 				>

@@ -117,6 +117,8 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
                 deposit_percentage: product.deposit_percentage ?? 100,
                 booking_type: (product as any).booking_type || 'pickup',
                 min_reservation_days: (product as any).min_reservation_days ?? 1,
+                max_reservation_days: Number((product as any).max_reservation_days) || 0,
+                caution_amount: Number((product as any).caution_amount) || 0,
                 show_delivery_options: !!(product as any).show_delivery_options,
                 show_photo_upload: !!(product as any).show_photo_upload,
                 ship_days: (product as any).ship_days ?? null,
@@ -185,7 +187,7 @@ export const actions: Actions = {
         }
 
         // Extraire les données validées
-        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, customizationFields } = form.data;
+        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, max_reservation_days, caution_amount, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, customizationFields } = form.data;
 
         // Récupérer toutes les nouvelles images depuis formData
         const newImageFiles: File[] = [];
@@ -412,7 +414,9 @@ export const actions: Actions = {
                 min_days_notice: min_days_notice ?? 0,
                 deposit_percentage: deposit_percentage ?? 100,
                 booking_type: booking_type || 'pickup',
-                min_reservation_days: booking_type === 'reservation' ? (min_reservation_days ?? 1) : 0,
+                min_reservation_days: booking_type === 'reservation' ? 1 : 0,
+                max_reservation_days: booking_type === 'reservation' ? (max_reservation_days ?? 0) : 0,
+                caution_amount: booking_type === 'reservation' ? (caution_amount ?? 0) : 0,
                 show_delivery_options: booking_type === 'reservation' ? false : !!show_delivery_options,
                 show_photo_upload: booking_type === 'reservation' ? false : !!show_photo_upload,
                 ship_days: ship_days ?? null,

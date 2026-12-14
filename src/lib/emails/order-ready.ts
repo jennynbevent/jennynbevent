@@ -14,7 +14,10 @@ import {
     amountRows,
     hasBalance,
     euros,
+    rentalRows,
+    rentalNotice,
 } from './components';
+import { formatRentalMoment } from '$lib/utils/rental';
 import { EMAIL_SPACING } from './styles';
 import type { OrderEmailExtras } from './order-extras';
 
@@ -58,10 +61,13 @@ export function OrderReadyEmail({
     const hasFile = (extras?.attachments?.length ?? 0) > 0;
     const when = formatDateTimeForEmail(pickupDate, pickupTime, pickupDateEnd);
 
-    const title = EmailTitle('Votre commande est prête ! 🎉');
+    const isRental = !!pickupDateEnd;
+    const title = EmailTitle(isRental ? 'Votre location est prête ! 🎉' : 'Votre commande est prête ! 🎉');
 
     let message: string;
-    if (hasFile) {
+    if (isRental) {
+        message = `Bonne nouvelle : votre location est prête ! Le matériel vous attend le <strong>${formatRentalMoment(pickupDate, pickupTime)}</strong>.`;
+    } else if (hasFile) {
         message = `Bonne nouvelle : votre commande est prête ! Vous trouverez votre fichier prêt à imprimer <strong>en pièce jointe de cet e-mail</strong>.`;
         if (!isEmail) message += ` Votre commande vous attend également pour le <strong>${when}</strong>.`;
     } else if (isEmail) {
@@ -82,11 +88,13 @@ export function OrderReadyEmail({
 
     const details = EmailTable([
         { label: 'Article', value: productName },
-        ...(isEmail ? [] : [{ label: pickupDateEnd ? 'Réservation' : 'Date de retrait', value: when }]),
+        ...(isRental ? rentalRows(pickupDate, pickupTime, pickupDateEnd, extras) : isEmail ? [] : [{ label: 'Date de retrait', value: when }]),
         ...amountRows(totalAmount, paidAmount, { total: hasBalance(totalAmount, paidAmount) ? 'Total' : 'Total réglé' }),
     ]);
 
-    const balance = hasBalance(totalAmount, paidAmount)
+    const balance = isRental
+        ? rentalNotice(totalAmount, paidAmount, pickupDateEnd, extras, 'client', shopColor)
+        : hasBalance(totalAmount, paidAmount)
         ? EmailNotice(
               'Reste à régler',
               `Pensez à prévoir le solde de <strong>${euros(totalAmount - paidAmount)}</strong> lors du retrait.`,
