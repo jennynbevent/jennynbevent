@@ -228,7 +228,7 @@
 									<button type="button" on:click={() => chooseMode('retrait')} class="flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm {mode === 'retrait' ? 'border-[#7A4F60] bg-[#FBF6F8]' : 'border-neutral-200 bg-white'}">
 										<span class="flex items-center gap-3">
 											<span class="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 {mode === 'retrait' ? 'border-[#7A4F60]' : 'border-neutral-300'}">{#if mode === 'retrait'}<span class="h-2 w-2 rounded-full bg-[#7A4F60]"></span>{/if}</span>
-											<span>📍 <b>Retrait à Andrésy (78)</b><br /><span class="text-neutral-500">Vous choisissez la date</span></span>
+											<span>📍 <b>Retrait à Andrésy (78)</b><br /><span class="text-neutral-500">Vous choisissez la date</span><br /><span class="text-[13px] text-[#7A4F60]">Adresse exacte envoyée après le paiement</span></span>
 										</span>
 										<b>Gratuit</b>
 									</button>
@@ -261,7 +261,7 @@
 								{/if}
 							{:else}
 								<div class="flex items-center justify-between gap-3 rounded-xl border-2 border-[#7A4F60] bg-[#FBF6F8] px-4 py-3 text-sm">
-									<span>📍 Retrait à Andrésy (78) <span class="text-neutral-500">— vous choisissez la date</span></span>
+									<span>📍 Retrait à Andrésy (78) <span class="text-neutral-500">— vous choisissez la date</span><br /><span class="text-[13px] text-[#7A4F60]">Adresse exacte envoyée après le paiement</span></span>
 									<b>Gratuit</b>
 								</div>
 							{/if}
@@ -310,6 +310,10 @@
 								</div>
 							{/if}
 							{#if !isRelais}
+							<div class="mt-4 flex gap-2.5 rounded-xl border border-[#BC90A5] bg-[#BC90A5]/[0.08] px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]">
+								<span>📍</span>
+								<span><b>Adresse de retrait :</b> l'adresse exacte à Andrésy vous sera communiquée juste après le paiement, sur la page de confirmation et par e-mail.</span>
+							</div>
 							<div class="pt-2">
 								<p class="mb-2 text-sm font-medium">Date de retrait *</p>
 								<DatePicker
