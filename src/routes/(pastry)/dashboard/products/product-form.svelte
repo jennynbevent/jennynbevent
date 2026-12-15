@@ -65,7 +65,7 @@
 	// État pour le feedback de succès
 	let submitted = false;
 
-	// Variables pour l'upload d'images multiples (max 3)
+	// Variables pour l'upload d'images multiples (max 5)
 	let _imageFiles: File[] = [];
 	let imagePreviews: string[] = [];
 	let existingImages: Array<{id?: string, url: string, public_id?: string, display_order: number}> = [];
@@ -73,9 +73,9 @@
 	let imageError: string | null = null;
 	
 	// Constantes pour la validation
-	const MAX_IMAGES = 3;
+	const MAX_IMAGES = 5;
 	const MAX_SIZE_PER_IMAGE = 4 * 1024 * 1024; // 4MB par image
-	const MAX_TOTAL_SIZE = 12 * 1024 * 1024; // 12MB total (3 x 4MB)
+	const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20MB total (5 x 4MB)
 
 	// Variables pour les champs de personnalisation
 	let customizationFields: CustomizationField[] = [];
@@ -198,7 +198,7 @@
 			const newTotalSize = currentTotalSize + file.size;
 			if (newTotalSize > MAX_TOTAL_SIZE) {
 				const totalSizeMB = (newTotalSize / (1024 * 1024)).toFixed(2);
-				imageError = `La taille totale des images dépasse la limite de 12 MB. Taille actuelle: ${totalSizeMB} MB.`;
+				imageError = `La taille totale des images dépasse la limite de 20 MB. Taille actuelle: ${totalSizeMB} MB.`;
 				if (imageInputElement) {
 					imageInputElement.value = '';
 				}
@@ -400,14 +400,14 @@
 					/>
 				{/if}
 
-				<!-- Images de l'article (max 3) -->
+				<!-- Images de l'article (max 5) -->
 				<div class="space-y-4">
 					<div>
 						<label for="images" class="mb-2 block text-sm font-medium">
 							Photos de l'article (max {MAX_IMAGES})
 						</label>
 						<p class="text-xs text-muted-foreground">
-							Taille max par image : 4 MB | Taille totale max : 12 MB (JPG, PNG, etc.)
+							Taille max par image : 4 MB | Taille totale max : 20 MB (JPG, PNG, etc.)
 						</p>
 					</div>
 
@@ -461,7 +461,7 @@
 							</div>
 						{/each}
 
-						<!-- Zone d'upload (si moins de 3 images) -->
+						<!-- Zone d'upload (si moins de 5 images) -->
 						{#if existingImages.length + imagePreviews.length < MAX_IMAGES}
 							<div
 								class="group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/30 transition-all hover:border-primary hover:bg-muted/50 hover:shadow-md sm:max-w-none"
@@ -493,7 +493,7 @@
 					{#if totalNewImagesSize > 0}
 						<div class="flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs">
 							<span class="text-muted-foreground">
-								Taille totale : <span class="font-medium text-foreground">{totalNewImagesSizeMB} MB</span> / 12 MB
+								Taille totale : <span class="font-medium text-foreground">{totalNewImagesSizeMB} MB</span> / 20 MB
 							</span>
 						</div>
 					{/if}

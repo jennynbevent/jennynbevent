@@ -85,16 +85,16 @@ export const actions: Actions = {
         }
 
         // Vérifier la limite de 3 images
-        if (imageFiles.length > 3) {
-            return fail(400, { form, error: 'Vous ne pouvez pas ajouter plus de 3 images' });
+        if (imageFiles.length > 5) {
+            return fail(400, { form, error: 'Vous ne pouvez pas ajouter plus de 5 images' });
         }
 
-        // Vérifier la taille cumulée (max 12MB)
-        const MAX_TOTAL_SIZE = 12 * 1024 * 1024; // 12MB
+        // Vérifier la taille cumulée (max 20MB)
+        const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20MB
         const totalSize = imageFiles.reduce((sum, file) => sum + file.size, 0);
         if (totalSize > MAX_TOTAL_SIZE) {
             const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
-            return fail(400, { form, error: `La taille totale des images dépasse 12 MB. Taille actuelle: ${totalSizeMB} MB` });
+            return fail(400, { form, error: `La taille totale des images dépasse 20 MB. Taille actuelle: ${totalSizeMB} MB` });
         }
 
         // Vérifier s'il y a une nouvelle catégorie à créer

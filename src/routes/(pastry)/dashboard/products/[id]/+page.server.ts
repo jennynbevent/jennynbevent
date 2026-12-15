@@ -214,18 +214,18 @@ export const actions: Actions = {
         console.log('📥 [Product Update] Existing image IDs to keep:', existingImageIds);
         console.log('📥 [Product Update] New image files:', newImageFiles.length);
 
-        // Vérifier la limite de 3 images total
+        // Vérifier la limite de 5 images total
         const totalImages = existingImageIds.length + newImageFiles.length;
-        if (totalImages > 3) {
-            return fail(400, { form, error: 'Vous ne pouvez pas avoir plus de 3 images' });
+        if (totalImages > 5) {
+            return fail(400, { form, error: 'Vous ne pouvez pas avoir plus de 5 images' });
         }
 
-        // Vérifier la taille cumulée des nouvelles images (max 12MB)
-        const MAX_TOTAL_SIZE = 12 * 1024 * 1024; // 12MB
+        // Vérifier la taille cumulée des nouvelles images (max 20MB)
+        const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20MB
         const totalNewSize = newImageFiles.reduce((sum, file) => sum + file.size, 0);
         if (totalNewSize > MAX_TOTAL_SIZE) {
             const totalSizeMB = (totalNewSize / (1024 * 1024)).toFixed(2);
-            return fail(400, { form, error: `La taille totale des nouvelles images dépasse 12 MB. Taille actuelle: ${totalSizeMB} MB` });
+            return fail(400, { form, error: `La taille totale des nouvelles images dépasse 20 MB. Taille actuelle: ${totalSizeMB} MB` });
         }
 
         // Vérifier s'il y a une nouvelle catégorie à créer
