@@ -83,6 +83,12 @@ export const salesPoliciesSchema = z.object({
         .optional(),
     payment_terms: z.string()
         .max(5000, 'Les conditions de paiement ne peuvent pas dépasser 5000 caractères')
+        .optional(),
+    legal_notice: z.string()
+        .max(8000, 'Les mentions légales ne peuvent pas dépasser 8000 caractères')
+        .optional(),
+    privacy_policy: z.string()
+        .max(8000, 'La politique de confidentialité ne peut pas dépasser 8000 caractères')
         .optional()
 });
 

@@ -26,6 +26,17 @@ export const load: PageServerLoad = async ({ locals, setHeaders, parent }) => {
 
 		const catalogData = await loadShopCatalog(locals.supabaseServiceRole as any, shopId);
 
+		// « Nos réalisations » (table ajoutée séparément : ignorée si absente)
+		let creations: Array<{ id: string; image_url: string; title: string | null; subtitle: string | null }> = [];
+		{
+			const { data, error: crError } = await (locals.supabaseServiceRole as any)
+				.from('shop_creations')
+				.select('id, image_url, title, subtitle')
+				.eq('shop_id', shopId)
+				.order('display_order', { ascending: true });
+			if (!crError && data) creations = data;
+		}
+
 		// Pas d'ISR : une seule boutique, données toujours fraîches
 		setHeaders({ 'Cache-Control': 'public, max-age=0, must-revalidate' });
 
@@ -35,6 +46,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, parent }) => {
 			products: catalogData.products,
 			faqs: catalogData.faqs,
 			heroProductIds: catalogData.heroProductIds || [],
+			creations,
 			isShopActive: isShopVisible
 		};
 	} catch (err) {

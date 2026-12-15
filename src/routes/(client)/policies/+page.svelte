@@ -24,7 +24,7 @@
 	}
 
 	// Vérifier si au moins une politique est définie
-	$: hasAnyPolicy = policies?.terms_and_conditions || policies?.return_policy || policies?.delivery_policy || policies?.payment_terms;
+	$: hasAnyPolicy = policies?.terms_and_conditions || policies?.return_policy || policies?.delivery_policy || policies?.payment_terms || policies?.legal_notice || policies?.privacy_policy;
 </script>
 
 <svelte:head>
@@ -123,7 +123,7 @@
 				<div class="space-y-8">
 					<!-- Conditions générales de vente -->
 					{#if policies.terms_and_conditions}
-						<div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+						<div id="cgv" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
 							<div class="mb-4 flex items-center gap-3">
 								<FileText
 									class="h-5 w-5 sm:h-6 sm:w-6"
@@ -147,7 +147,7 @@
 
 					<!-- Politique de retour -->
 					{#if policies.return_policy}
-						<div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+						<div id="retours" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
 							<div class="mb-4 flex items-center gap-3">
 								<FileText
 									class="h-5 w-5 sm:h-6 sm:w-6"
@@ -171,7 +171,7 @@
 
 					<!-- Politique de livraison -->
 					{#if policies.delivery_policy}
-						<div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+						<div id="livraison" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
 							<div class="mb-4 flex items-center gap-3">
 								<FileText
 									class="h-5 w-5 sm:h-6 sm:w-6"
@@ -195,7 +195,7 @@
 
 					<!-- Conditions de paiement -->
 					{#if policies.payment_terms}
-						<div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+						<div id="paiement" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
 							<div class="mb-4 flex items-center gap-3">
 								<FileText
 									class="h-5 w-5 sm:h-6 sm:w-6"
@@ -213,6 +213,50 @@
 								style="font-weight: 300;"
 							>
 								{policies.payment_terms}
+							</p>
+						</div>
+					{/if}
+					{#if policies.legal_notice}
+						<div id="mentions" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+							<div class="mb-4 flex items-center gap-3">
+								<FileText
+									class="h-5 w-5 sm:h-6 sm:w-6"
+									style={`color: ${customizations?.button_color || '#BC90A5'};`}
+								/>
+								<h3
+									class="text-lg font-semibold leading-[110%] tracking-tight text-neutral-900 sm:text-xl"
+									style="font-weight: 600; letter-spacing: -0.02em;"
+								>
+									Mentions légales
+								</h3>
+							</div>
+							<p
+								class="whitespace-pre-wrap text-sm leading-[175%] text-neutral-600 sm:text-base"
+								style="font-weight: 300;"
+							>
+								{policies.legal_notice}
+							</p>
+						</div>
+					{/if}
+					{#if policies.privacy_policy}
+						<div id="confidentialite" class="scroll-mt-6 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:rounded-2xl sm:p-8">
+							<div class="mb-4 flex items-center gap-3">
+								<FileText
+									class="h-5 w-5 sm:h-6 sm:w-6"
+									style={`color: ${customizations?.button_color || '#BC90A5'};`}
+								/>
+								<h3
+									class="text-lg font-semibold leading-[110%] tracking-tight text-neutral-900 sm:text-xl"
+									style="font-weight: 600; letter-spacing: -0.02em;"
+								>
+									Politique de confidentialité
+								</h3>
+							</div>
+							<p
+								class="whitespace-pre-wrap text-sm leading-[175%] text-neutral-600 sm:text-base"
+								style="font-weight: 300;"
+							>
+								{policies.privacy_policy}
 							</p>
 						</div>
 					{/if}

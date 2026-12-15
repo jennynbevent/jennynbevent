@@ -10,6 +10,26 @@
 
 	$: ({ shop, categories, products, faqs, isShopActive, notFound } =
 		$page.data);
+	$: creations = ($page.data.creations || []) as Array<{ id: string; image_url: string; title: string | null; subtitle: string | null }>;
+	$: policyLinks = ($page.data.policyLinks || {}) as { cgv?: boolean; livraison?: boolean; mentions?: boolean; confidentialite?: boolean };
+	$: igHandle = shop?.instagram ? '@' + String(shop.instagram).replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '') : '';
+	$: igUrl = igHandle ? `https://instagram.com/${igHandle.slice(1)}` : '';
+	const CONTACT_EMAIL = 'contact@jennynbevent.com';
+
+	// Défilé « Nos réalisations »
+	let crRow: HTMLDivElement;
+	let crPage = 0;
+	let crPages = 1;
+	function crUpdate() {
+		if (!crRow) return;
+		crPages = Math.max(1, Math.ceil((crRow.scrollWidth - 4) / crRow.clientWidth));
+		const atEnd = crRow.scrollLeft + crRow.clientWidth >= crRow.scrollWidth - 4;
+		crPage = atEnd ? crPages - 1 : Math.min(crPages - 1, Math.round(crRow.scrollLeft / crRow.clientWidth));
+	}
+	function crScroll(dir: number) {
+		crRow?.scrollBy({ left: dir * crRow.clientWidth, behavior: 'smooth' });
+	}
+	$: if (crRow && creations) setTimeout(crUpdate, 50);
 
 	onMount(() => {
 		if (!notFound && shop?.id) {
@@ -83,6 +103,22 @@
 			? `https://instagram.com/${shop.instagram.replace('@', '')}`
 			: null;
 	$: contactExternal = !!contactHref?.startsWith('http');
+
+	// Bas de page
+	$: locationSection = sections.find((sec) => /location/i.test(sec.name));
+	$: footMenu = [
+		{ label: 'Accueil', href: '/' },
+		{ label: 'Boutique', href: '/#creations' },
+		...(locationSection ? [{ label: 'Location', href: categoryHref(locationSection.id) }] : []),
+		...(shop?.is_custom_accepted ? [{ label: 'Sur mesure', href: '/custom' }] : []),
+		...(faqs && faqs.length > 0 ? [{ label: 'FAQ', href: '/faq' }] : []),
+	];
+	$: footInfo = [
+		...(policyLinks.cgv ? [{ label: 'Conditions générales de vente', href: '/policies#cgv' }] : []),
+		...(policyLinks.livraison ? [{ label: 'Livraison & retrait', href: '/policies#livraison' }] : []),
+		...(policyLinks.mentions ? [{ label: 'Mentions légales', href: '/policies#mentions' }] : []),
+		...(policyLinks.confidentialite ? [{ label: 'Politique de confidentialité', href: '/policies#confidentialite' }] : []),
+	];
 
 	// Un univers par catégorie contenant au moins un produit
 	$: sections = [
@@ -373,6 +409,52 @@
 					<p class="py-16 text-center text-neutral-600">Aucune création disponible pour le moment.</p>
 				{/each}
 
+				{#if creations.length > 0}
+					<section class="mt-6 py-8" aria-label="Nos réalisations">
+						<div class="text-center">
+							<h2 class="serif inline text-[34px] font-medium leading-tight md:text-[44px]">Nos réalisations</h2>
+							{#if igHandle}
+								<a href={igUrl} target="_blank" rel="noopener noreferrer" class="serif relative -top-1 block text-[21px] italic md:ml-3 md:inline md:text-[27px]" style="color: {PINK};">{igHandle}</a>
+							{/if}
+							<p class="mx-auto mt-2 max-w-2xl px-2 text-sm text-neutral-600 md:text-[15px]">{igHandle ? 'Quelques créations faites pour nos clients. Suivez-nous sur Instagram pour en voir plus.' : 'Quelques créations faites pour nos clients.'}</p>
+						</div>
+						<div class="relative mt-6">
+							<div
+								bind:this={crRow}
+								on:scroll={crUpdate}
+								class="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:scroll-px-0 md:gap-4 md:px-0"
+							>
+								{#each creations as cr (cr.id)}
+									<div class="relative aspect-[4/5] w-[72%] max-w-[300px] flex-none snap-start overflow-hidden rounded-2xl bg-white shadow-sm md:w-[calc((100%-48px)/4)] md:max-w-none">
+										<img src={cr.image_url} alt={cr.title || 'Réalisation Jnb event'} loading="lazy" class="h-full w-full object-cover" />
+										{#if cr.title || cr.subtitle}
+											<div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-3.5 pt-10 text-white">
+												{#if cr.title}<p class="serif text-[20px] font-medium leading-tight md:text-[22px]">{cr.title}</p>{/if}
+												{#if cr.subtitle}<p class="text-[13px] opacity-95">{cr.subtitle}</p>{/if}
+											</div>
+										{/if}
+									</div>
+								{/each}
+							</div>
+							{#if crPages > 1}
+								<button type="button" on:click={() => crScroll(-1)} class="absolute -left-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 shadow-md md:flex {crPage === 0 ? 'invisible' : ''}" aria-label="Précédent">
+									<ArrowLeft class="h-5 w-5" style="color: #7A4F60;" />
+								</button>
+								<button type="button" on:click={() => crScroll(1)} class="absolute -right-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 shadow-md md:flex {crPage >= crPages - 1 ? 'invisible' : ''}" aria-label="Suivant">
+									<ArrowRight class="h-5 w-5" style="color: #7A4F60;" />
+								</button>
+							{/if}
+						</div>
+						{#if crPages > 1}
+							<div class="mt-4 flex justify-center gap-1.5">
+								{#each Array(crPages) as _, i}
+									<span class="h-2 rounded-full transition-all {i === crPage ? 'w-5' : 'w-2'}" style="background-color: {i === crPage ? PINK : PINK + '55'};"></span>
+								{/each}
+							</div>
+						{/if}
+					</section>
+				{/if}
+
 				{#if contactHref}
 					<section class="mt-4 rounded-2xl px-6 py-12 text-center" style={washStyle}>
 						<h2 class="serif text-[32px] font-medium md:text-[38px]">Une idée sur mesure ?</h2>
@@ -385,34 +467,128 @@
 			</main>
 		{/if}
 
-		<footer class="mt-auto">
-			<div class="px-5 py-10 text-center text-white" style="background-color: {PINK};">
-				<p class="serif text-[26px] uppercase md:text-[30px]" style="letter-spacing: 0.24em;">{shop.name}</p>
-				<p class="serif mt-1 text-[16px] italic opacity-90 md:text-[18px]">Créations personnalisées pour vos événements · Andrésy (78)</p>
-				<div class="mt-4 flex justify-center gap-3">
-					{#if shop.instagram}
-						<a href="https://instagram.com/{shop.instagram.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="Instagram"><Instagram class="h-5 w-5" /></a>
+		<footer class="mt-auto text-white" style="background-color: {PINK};">
+			<div class="mx-auto max-w-6xl px-6 pb-6 pt-10 md:px-10 md:pt-14">
+				<div class="md:grid md:grid-cols-[1.7fr_0.8fr_1.1fr_0.9fr] md:gap-10">
+					<!-- Marque -->
+					<div class="text-center md:text-left">
+						<p class="serif text-[26px] uppercase md:text-[32px]" style="letter-spacing: 0.24em;">{shop.name}</p>
+						<p class="serif mt-1 whitespace-nowrap text-[16px] italic opacity-90 md:text-[19px]">Créations personnalisées pour vos événements</p>
+						<div class="mt-4 flex justify-center gap-2.5 md:justify-start">
+							{#if shop.instagram}
+								<a href={igUrl || `https://instagram.com/${shop.instagram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" class="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 hover:bg-white/15" title="Instagram"><Instagram class="h-[18px] w-[18px]" /></a>
+							{/if}
+							{#if shop.tiktok}
+								<a href="https://www.tiktok.com/@{shop.tiktok.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 hover:bg-white/15" title="TikTok">
+									<svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" /><path d="M14 3c.4 2.6 2.2 4.4 5 4.6" /></svg>
+								</a>
+							{/if}
+							{#if shop.website}
+								<a href={shop.website.startsWith('http') ? shop.website : `https://${shop.website}`} target="_blank" rel="noopener noreferrer" class="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 hover:bg-white/15" title="Site"><Globe class="h-[18px] w-[18px]" /></a>
+							{/if}
+						</div>
+					</div>
+
+					<!-- Ordinateur : colonnes -->
+					<div class="hidden md:block">
+						<p class="foot-h">Menu</p>
+						<ul class="foot-ul">
+							{#each footMenu as l}<li><a href={l.href} class="hover:underline">{l.label}</a></li>{/each}
+						</ul>
+					</div>
+					<div class="hidden md:block">
+						{#if footInfo.length}
+							<p class="foot-h">Informations</p>
+							<ul class="foot-ul">
+								{#each footInfo as l}<li><a href={l.href} class="hover:underline">{l.label}</a></li>{/each}
+							</ul>
+						{/if}
+					</div>
+					<div class="hidden md:block">
+						<p class="foot-h">Contact</p>
+						<ul class="foot-ul">
+							<li><a href="mailto:{CONTACT_EMAIL}" class="hover:underline">{CONTACT_EMAIL}</a></li>
+							{#if contactHref}<li><a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="hover:underline">Nous contacter</a></li>{/if}
+						</ul>
+					</div>
+				</div>
+
+				<!-- Téléphone : lignes repliables -->
+				<div class="mt-6 border-t border-white/35 text-left md:hidden">
+					<details class="foot-acc">
+						<summary>Menu<span></span></summary>
+						<ul>{#each footMenu as l}<li><a href={l.href}>{l.label}</a></li>{/each}</ul>
+					</details>
+					{#if footInfo.length}
+						<details class="foot-acc">
+							<summary>Informations<span></span></summary>
+							<ul>{#each footInfo as l}<li><a href={l.href}>{l.label}</a></li>{/each}</ul>
+						</details>
 					{/if}
-					{#if shop.tiktok}
-						<a href="https://www.tiktok.com/@{shop.tiktok.replace('@', '')}" target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="TikTok">
-							<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" /><path d="M14 3c.4 2.6 2.2 4.4 5 4.6" /></svg>
-						</a>
-					{/if}
-					{#if shop.website}
-						<a href={shop.website.startsWith('http') ? shop.website : `https://${shop.website}`} target="_blank" rel="noopener noreferrer" class="rounded-full p-2 hover:bg-white/15" title="Site"><Globe class="h-5 w-5" /></a>
-					{/if}
+					<details class="foot-acc">
+						<summary>Contact<span></span></summary>
+						<ul>
+							<li><a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></li>
+							{#if contactHref}<li><a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined}>Nous contacter</a></li>{/if}
+						</ul>
+					</details>
+				</div>
+
+				<div class="mt-6 flex flex-col items-center justify-between gap-1 border-white/35 text-center text-[12px] opacity-85 md:mt-10 md:flex-row md:border-t md:pt-5 md:text-[13px]">
+					<span>© {new Date().getFullYear()} {shop.name} · Tous droits réservés</span>
+					<span class="hidden md:inline">Paiement sécurisé · Carte bancaire · PayPal</span>
 				</div>
 			</div>
-			<nav class="flex flex-wrap justify-center gap-x-7 gap-y-2 px-4 py-5 text-[13px] text-neutral-600">
-				{#if $page.data.hasPolicies}<a href="/policies" class="hover:underline">Conditions de vente</a>{/if}
-				{#if faqs && faqs.length > 0}<a href="/faq" class="hover:underline">FAQ</a>{/if}
-				{#if contactHref}<a href={contactHref} target={contactExternal ? '_blank' : undefined} rel={contactExternal ? 'noopener noreferrer' : undefined} class="hover:underline">Contact</a>{/if}
-			</nav>
 		</footer>
 	</div>
 {/if}
 
 <style>
+	.foot-h {
+		margin-bottom: 14px;
+		font-size: 13.5px;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+	.foot-ul li {
+		margin-bottom: 9px;
+		font-size: 15px;
+		opacity: 0.95;
+	}
+	.foot-acc {
+		border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+	}
+	.foot-acc summary {
+		display: flex;
+		cursor: pointer;
+		list-style: none;
+		justify-content: space-between;
+		align-items: center;
+		padding: 14px 4px;
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+	.foot-acc summary::-webkit-details-marker {
+		display: none;
+	}
+	.foot-acc summary span::after {
+		content: '+';
+		font-size: 20px;
+		font-weight: 400;
+	}
+	.foot-acc[open] summary span::after {
+		content: '–';
+	}
+	.foot-acc ul {
+		padding: 0 4px 12px;
+	}
+	.foot-acc li {
+		padding: 5px 0;
+		font-size: 14.5px;
+	}
 	.serif {
 		font-family: 'Cormorant Garamond', Georgia, serif;
 		letter-spacing: -0.01em;

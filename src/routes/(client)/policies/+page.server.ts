@@ -23,6 +23,13 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 			.eq('shop_id', shop.id)
 			.maybeSingle();
 
+		// Mentions légales / confidentialité (colonnes ajoutées séparément : ignorées si absentes)
+		const { data: legal, error: legalError } = await (locals.supabaseServiceRole as any)
+			.from('shop_policies')
+			.select('legal_notice, privacy_policy')
+			.eq('shop_id', shop.id)
+			.maybeSingle();
+
 		return {
 			shop: {
 				id: shop.id,
@@ -33,11 +40,13 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 				tiktok: shop.tiktok,
 				website: shop.website
 			},
-			policies: policies || {
-				terms_and_conditions: null,
-				return_policy: null,
-				delivery_policy: null,
-				payment_terms: null
+			policies: {
+				terms_and_conditions: policies?.terms_and_conditions || null,
+				return_policy: policies?.return_policy || null,
+				delivery_policy: policies?.delivery_policy || null,
+				payment_terms: policies?.payment_terms || null,
+				legal_notice: (!legalError && legal?.legal_notice) || null,
+				privacy_policy: (!legalError && legal?.privacy_policy) || null
 			}
 		};
 	} catch (err) {

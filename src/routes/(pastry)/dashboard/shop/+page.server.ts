@@ -1,4 +1,5 @@
 import { error, redirect, fail } from '@sveltejs/kit';
+import { getUserPermissions } from '$lib/auth';
 import type { PageServerLoad, Actions } from './$types';
 
 import { z } from 'zod';
@@ -73,6 +74,23 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
     const policies = policiesResult.data;
     const shop = layoutShop;
 
+    // Mentions légales / confidentialité + réalisations (ajoutées séparément : ignorées si absentes)
+    const [legalResult, creationsResult] = await Promise.all([
+        (locals.supabase as any)
+            .from('shop_policies')
+            .select('legal_notice, privacy_policy')
+            .eq('shop_id', permissions.shopId)
+            .maybeSingle(),
+        (locals.supabase as any)
+            .from('shop_creations')
+            .select('id, image_url, title, subtitle, display_order')
+            .eq('shop_id', permissions.shopId)
+            .order('display_order', { ascending: true })
+    ]);
+    const legal = legalResult.error ? null : legalResult.data;
+    const creations = creationsResult.error ? [] : creationsResult.data || [];
+    const creationsReady = !creationsResult.error;
+
     return {
         shop,
         form: await superValidate(zod(formSchema), {
@@ -102,9 +120,13 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
                 terms_and_conditions: policies?.terms_and_conditions || '',
                 return_policy: policies?.return_policy || '',
                 delivery_policy: policies?.delivery_policy || '',
-                payment_terms: policies?.payment_terms || ''
+                payment_terms: policies?.payment_terms || '',
+                legal_notice: legal?.legal_notice || '',
+                privacy_policy: legal?.privacy_policy || ''
             }
         }),
+        creations,
+        creationsReady,
         paymentForm: await superValidate(zod(paymentConfigSchema), {
             defaults: (() => {
                 const defaults: { paypal_me?: string; revolut_me?: string; wero_me?: string } = {};
@@ -711,6 +733,8 @@ export const actions: Actions = {
                 return_policy: form.data.return_policy || null,
                 delivery_policy: form.data.delivery_policy || null,
                 payment_terms: form.data.payment_terms || null,
+                legal_notice: form.data.legal_notice || null,
+                privacy_policy: form.data.privacy_policy || null,
                 updated_at: new Date().toISOString()
             }, {
                 onConflict: 'shop_id'
@@ -728,12 +752,56 @@ export const actions: Actions = {
                 terms_and_conditions: form.data.terms_and_conditions || '',
                 return_policy: form.data.return_policy || '',
                 delivery_policy: form.data.delivery_policy || '',
-                payment_terms: form.data.payment_terms || ''
+                payment_terms: form.data.payment_terms || '',
+                legal_notice: form.data.legal_notice || '',
+                privacy_policy: form.data.privacy_policy || ''
             }
         });
 
         updatedForm.message = 'Politiques de ventes sauvegardées avec succès !';
         return { form: updatedForm };
+    },
+
+    // « Nos réalisations » : liste complète (photos déjà envoyées sur Cloudinary)
+    updateCreations: async ({ request, locals }) => {
+        const { user } = await locals.safeGetSession();
+        if (!user) return fail(401, { creationsError: 'Non autorisé' });
+        const permissions = await getUserPermissions(user.id, locals.supabase);
+        if (!permissions.shopId) return fail(403, { creationsError: 'Boutique introuvable' });
+
+        const fd = await request.formData();
+        let items: Array<{ image_url: string; title?: string; subtitle?: string }> = [];
+        try {
+            items = JSON.parse(String(fd.get('creations') || '[]'));
+        } catch {
+            return fail(400, { creationsError: 'Données invalides' });
+        }
+        items = (Array.isArray(items) ? items : [])
+            .filter((it) => it && typeof it.image_url === 'string' && /^https:\/\//.test(it.image_url))
+            .slice(0, 12);
+
+        const admin = locals.supabaseServiceRole as any;
+        const { error: delError } = await admin.from('shop_creations').delete().eq('shop_id', permissions.shopId);
+        if (delError) {
+            console.error('[creations] delete', delError);
+            return fail(500, { creationsError: "Impossible d'enregistrer (la commande SQL a-t-elle été lancée ?)" });
+        }
+        if (items.length) {
+            const { error: insError } = await admin.from('shop_creations').insert(
+                items.map((it, i) => ({
+                    shop_id: permissions.shopId,
+                    image_url: it.image_url,
+                    title: String(it.title || '').slice(0, 80) || null,
+                    subtitle: String(it.subtitle || '').slice(0, 120) || null,
+                    display_order: i
+                }))
+            );
+            if (insError) {
+                console.error('[creations] insert', insError);
+                return fail(500, { creationsError: "Impossible d'enregistrer les réalisations" });
+            }
+        }
+        return { creationsSaved: true };
     },
 
     updatePaypal: async ({ request, locals }) => {

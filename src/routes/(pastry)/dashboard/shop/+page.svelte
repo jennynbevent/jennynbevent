@@ -14,7 +14,8 @@ import { policiesSchema } from './policies-schema';
 		CardTitle,
 	} from '$lib/components/ui/card';
 	import { Alert, AlertDescription } from '$lib/components/ui/alert';
-	import { Store, Palette, FileText, CreditCard, Bell, Truck, CircleHelp } from 'lucide-svelte';
+	import { Store, Palette, FileText, CreditCard, Bell, Truck, CircleHelp, Images } from 'lucide-svelte';
+	import CreationsForm from './creations-form.svelte';
 	import DeliveryForm from './delivery-form.svelte';
 	import HelpTab from './help-tab.svelte';
 	import PushNotifications from '$lib/components/push-notifications.svelte';
@@ -42,6 +43,8 @@ import { policiesSchema } from './policies-schema';
 		customizationForm: SuperValidated<Infer<typeof customizationSchema>>;
 		policiesForm: SuperValidated<Infer<typeof policiesSchema>>;
 		paymentForm: SuperValidated<any>;
+		creations?: Array<{ image_url: string; title: string | null; subtitle: string | null }>;
+		creationsReady?: boolean;
 		permissions?: {
 			plan: 'free' | 'basic' | 'premium' | 'exempt';
 		};
@@ -49,13 +52,14 @@ import { policiesSchema } from './policies-schema';
 
 	let error = '';
 	let success = '';
-	let activeTab: 'info' | 'customization' | 'policies' | 'payment' | 'delivery' | 'notifications' | 'help' = 'info';
+	let activeTab: 'info' | 'customization' | 'creations' | 'policies' | 'payment' | 'delivery' | 'notifications' | 'help' = 'info';
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	$: deliveryState = (data as any).delivery;
 
 	const tabs = [
 		{ id: 'info' as const, label: 'Informations', icon: Store },
 		{ id: 'customization' as const, label: 'Personnalisation', icon: Palette },
+		{ id: 'creations' as const, label: 'Réalisations', icon: Images },
 		{ id: 'policies' as const, label: 'Politiques de ventes', icon: FileText },
 		{ id: 'payment' as const, label: 'Méthodes de paiement', icon: CreditCard },
 		{ id: 'delivery' as const, label: 'Livraison', icon: Truck },
@@ -137,6 +141,8 @@ import { policiesSchema } from './policies-schema';
 		{#key layoutState}
 			<LayoutForm layout={layoutState} />
 		{/key}
+	{:else if activeTab === 'creations'}
+		<CreationsForm creations={data.creations || []} ready={data.creationsReady !== false} />
 	{:else if activeTab === 'policies'}
 		<PoliciesForm data={data.policiesForm} />
 	{:else if activeTab === 'payment'}

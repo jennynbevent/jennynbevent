@@ -37,12 +37,30 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 
 		const customizations = customizationsResult.data;
 		const policies = policiesResult.data;
+		// Mentions légales / confidentialité (colonnes ajoutées séparément : ignorées si absentes)
+		let legal: any = null;
+		{
+			const { data, error: legalError } = await (locals.supabaseServiceRole as any)
+				.from('shop_policies')
+				.select('legal_notice, privacy_policy')
+				.eq('shop_id', shop.id)
+				.maybeSingle();
+			if (!legalError) legal = data;
+		}
+		const policyLinks = {
+			cgv: !!policies?.terms_and_conditions,
+			livraison: !!policies?.delivery_policy,
+			mentions: !!legal?.legal_notice,
+			confidentialite: !!legal?.privacy_policy
+		};
 		const hasPolicies = !!(
 			policies &&
 			(policies.terms_and_conditions ||
 				policies.return_policy ||
 				policies.delivery_policy ||
-				policies.payment_terms)
+				policies.payment_terms ||
+				legal?.legal_notice ||
+				legal?.privacy_policy)
 		);
 
 		return {
@@ -56,7 +74,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 				background_color: '#fafafa',
 				background_image_url: null
 			},
-			hasPolicies
+			hasPolicies,
+			policyLinks
 		};
 	} catch (error) {
 		console.error('Error loading client layout:', error);

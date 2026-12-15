@@ -170,6 +170,65 @@
 				</Form.Field>
 			</div>
 
+
+			<!-- Section Mentions légales -->
+			<div class="space-y-6">
+				<div class="space-y-3">
+					<h3 class="text-lg font-semibold text-foreground">
+						Mentions légales
+					</h3>
+					<p class="text-sm text-muted-foreground">
+						Obligatoires pour un site qui vend : qui vous êtes et qui héberge le site.
+					</p>
+				</div>
+
+				<Form.Field {form} name="legal_notice">
+					<Form.Control let:attrs>
+						<Form.Label>Mentions légales (optionnel)</Form.Label>
+						<Textarea
+							{...attrs}
+							placeholder="Ex : Jnb event – [Votre nom], micro-entreprise. SIRET : … Adresse : Andrésy (78). E-mail : contact@jennynbevent.com. Hébergement : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA."
+							rows={8}
+							bind:value={$formData.legal_notice}
+							class="resize-none"
+						/>
+					</Form.Control>
+					<Form.FieldErrors />
+					<Form.Description>
+						Maximum 8000 caractères. Visible sur votre site, en bas de la page d'accueil.
+					</Form.Description>
+				</Form.Field>
+			</div>
+
+			<!-- Section Politique de confidentialité -->
+			<div class="space-y-6">
+				<div class="space-y-3">
+					<h3 class="text-lg font-semibold text-foreground">
+						Politique de confidentialité
+					</h3>
+					<p class="text-sm text-muted-foreground">
+						Ce que vous faites des données de vos clients (nom, e-mail, téléphone, adresse).
+					</p>
+				</div>
+
+				<Form.Field {form} name="privacy_policy">
+					<Form.Control let:attrs>
+						<Form.Label>Politique de confidentialité (optionnel)</Form.Label>
+						<Textarea
+							{...attrs}
+							placeholder="Ex : Les informations demandées servent uniquement à traiter votre commande et à vous contacter. Elles ne sont jamais revendues. Vous pouvez demander leur suppression à contact@jennynbevent.com."
+							rows={8}
+							bind:value={$formData.privacy_policy}
+							class="resize-none"
+						/>
+					</Form.Control>
+					<Form.FieldErrors />
+					<Form.Description>
+						Maximum 8000 caractères. Visible sur votre site, en bas de la page d'accueil.
+					</Form.Description>
+				</Form.Field>
+			</div>
+
 			<!-- Bouton de soumission -->
 			<div class="pt-4">
 				<Button
