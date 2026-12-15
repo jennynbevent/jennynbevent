@@ -163,7 +163,7 @@
 								<AlertCircle class="mt-0.5 h-5 w-5 shrink-0" style={`color: ${pink};`} />
 								<p class="text-sm font-semibold" style="color: #6B4254;">Important pour le paiement {others.map((p) => providerName[p.provider_type] || p.provider_type).join(' ou ')} : après avoir payé, revenez sur cette page et cliquez sur "J'ai payé" pour finaliser votre commande.</p>
 							</div>
-							<button type="button" on:click={() => (accepted = true)} class="mt-4 w-full rounded-xl px-4 py-3 text-sm font-medium shadow-sm transition hover:opacity-90" style={buttonStyle}>C'est compris</button>
+							<button type="button" on:click={() => { accepted = true; fetch('/api/paypal-intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: data.ref }) }).catch(() => {}); }} class="mt-4 w-full rounded-xl px-4 py-3 text-sm font-medium shadow-sm transition hover:opacity-90" style={buttonStyle}>C'est compris</button>
 						</div>
 					{:else}
 						<!-- Paiement en 3 étapes -->

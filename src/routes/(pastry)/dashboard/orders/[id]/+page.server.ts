@@ -1,3 +1,5 @@
+import { cartPendingView } from '$lib/cart/pending-view';
+import { finalizeCart } from '$lib/cart/server';
 import { getDeliveryMode } from '$lib/utils/delivery';
 import { optionLines } from '$lib/cart/options';
 import { trackingUrl, parcelLabel, type RelayPoint } from '$lib/delivery/settings';
@@ -80,6 +82,9 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
                 product = productData;
             }
 
+            // Panier : résumé des articles
+            const cartView = orderData?.kind === 'cart' ? cartPendingView(orderData) : null;
+
             // Transformer en format similaire à order pour l'affichage
             const order = {
                 id: pendingOrder.id,
@@ -87,16 +92,16 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
                 customer_email: orderData.customer_email || '',
                 customer_phone: orderData.customer_phone || null,
                 customer_instagram: orderData.customer_instagram || null,
-                pickup_date: orderData.pickup_date,
+                pickup_date: cartView ? cartView.pickup_date : orderData.pickup_date,
                 pickup_time: orderData.pickup_time || null,
                 pickup_date_end: orderData.pickup_date_end || null,
                 status: 'non_finalisee',
                 total_amount: orderData.total_amount || null,
                 paid_amount: null,
-                product_name: orderData.product_name || null,
+                product_name: cartView ? cartView.product_name : orderData.product_name || null,
                 product_base_price: product?.base_price || null,
                 additional_information: orderData.additional_information || null,
-                customization_data: orderData.customization_data || null,
+                customization_data: cartView ? cartView.customization_data : orderData.customization_data || null,
 					inspiration_photos: orderData.inspiration_photos || [],
                 chef_message: null,
                 chef_pickup_date: null,
@@ -343,6 +348,16 @@ export const actions: Actions = {
             const shopId = permissions.shopId;
             if (orderData?.shop_id !== shopId) {
                 return fail(403, { error: 'Accès non autorisé à cette boutique' });
+            }
+
+            // Panier : même chose que si le client avait cliqué sur « J'ai payé »
+            // (les commandes passent dans « Paiement à confirmer »)
+            if (orderData?.kind === 'cart') {
+                const firstId = await finalizeCart(locals.supabaseServiceRole as any, pendingOrder.order_ref, {
+                    provider: 'paypal',
+                    byCard: false
+                });
+                throw redirect(303, firstId ? `/dashboard/orders/${firstId}` : '/dashboard/orders');
             }
 
             // Récupérer les informations du produit et de la boutique

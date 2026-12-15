@@ -3,6 +3,10 @@
  * et adresse de retrait de la boutique.
  */
 export const PICKUP_ADDRESS = "5 Grand Rue de l'Hautil, 78570 Andrésy";
+/** Téléphone affiché aux clients en retrait / location (à changer ici uniquement) */
+export const PICKUP_PHONE = '06 13 23 23 23';
+export const PICKUP_PHONE_TEL = 'tel:+33' + PICKUP_PHONE.replace(/\D/g, '').slice(1);
+export const PICKUP_PHONE_SENTENCE = 'Un empêchement, un changement d’horaire ou une question ? Contactez-nous au';
 export const PICKUP_MAPS_URL =
 	'https://www.google.com/maps/search/?api=1&query=' +
 	encodeURIComponent("5 Grand Rue de l'Hautil 78570 Andrésy");

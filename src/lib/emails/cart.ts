@@ -1,5 +1,5 @@
 import { formatDateTimeForEmail } from '$lib/utils/email-formatters';
-import { PICKUP_ADDRESS, PICKUP_MAPS_URL } from '$lib/utils/delivery';
+import { PICKUP_ADDRESS, PICKUP_MAPS_URL, PICKUP_PHONE, PICKUP_PHONE_TEL, PICKUP_PHONE_SENTENCE } from '$lib/utils/delivery';
 import {
 	EmailContainer,
 	EmailHeader,
@@ -99,7 +99,7 @@ function remiseNotices(d: CartEmailData, shopColor?: string | null): string {
 	} else if (hasPrint && d.pickupDate) {
 		html += EmailNotice(
 			'Retrait de votre commande',
-			`Le <strong>${formatDateTimeForEmail(d.pickupDate, d.pickupTime)}</strong>, à l’adresse suivante :<br /><a href="${PICKUP_MAPS_URL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; text-decoration: underline;">${PICKUP_ADDRESS}</a><br /><span style="color: ${EMAIL_COLORS.neutral[500]}; font-size: 13px;">Nous vous prévenons par e-mail dès que votre commande est prête.</span>`,
+			`Le <strong>${formatDateTimeForEmail(d.pickupDate, d.pickupTime)}</strong>, à l’adresse suivante :<br /><a href="${PICKUP_MAPS_URL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; text-decoration: underline;">${PICKUP_ADDRESS}</a><br /><span style="color: ${EMAIL_COLORS.neutral[500]}; font-size: 13px;">Nous vous prévenons par e-mail dès que votre commande est prête.</span><br /><span style="font-size: 13px;">📞 ${PICKUP_PHONE_SENTENCE} <a href="${PICKUP_PHONE_TEL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; white-space: nowrap;">${PICKUP_PHONE}</a>.</span>`,
 			shopColor
 		);
 	}

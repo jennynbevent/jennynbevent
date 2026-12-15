@@ -190,6 +190,7 @@ export const actions: Actions = {
 			const notice = Math.max(0, ...printLines.map((l) => shipDays[l.product_id] ?? (l.min_days_notice || 0)));
 			shipDate = addDays(todayParis(), notice);
 		} else if (printLines.length) {
+			if (!/\d{6,}/.test(phone.replace(/\D/g, ''))) return fail(400, { error: 'Merci d’indiquer votre numéro de téléphone.' });
 			if (!DATE_RE.test(pickupDate)) return fail(400, { error: 'Merci de choisir une date de retrait.' });
 			const notice = Math.max(0, ...printLines.map((l) => l.min_days_notice || 0));
 			if (pickupDate < addDays(todayParis(), notice)) {

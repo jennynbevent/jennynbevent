@@ -1,3 +1,4 @@
+import { cartPendingView } from '$lib/cart/pending-view';
 import { fail, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { error as svelteError } from '@sveltejs/kit';
@@ -64,7 +65,10 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
             for (const pending of pendingOrdersData) {
                 const orderData = pending.order_data as any;
                 // Articles ajoutés au panier / paniers en cours de paiement : pas des commandes
-                if (orderData?.kind === 'cart_item' || orderData?.kind === 'cart') continue;
+                if (orderData?.kind === 'cart_item') continue;
+                // N'afficher que les clients qui ont choisi PayPal (bouton « C'est compris ») :
+                // ceux qui paient par carte n'ont pas de paiement à vérifier.
+                if (!orderData?.paypal_intent) continue;
                 // Vérifier que cette pending_order appartient à cette boutique
                 if (orderData?.shop_id === shop.id) {
                     pendingOrdersByShop.push(pending);
@@ -92,6 +96,29 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
             // Transformer les pending_orders
             for (const pending of pendingOrdersByShop) {
                 const orderData = pending.order_data as any;
+                if (orderData?.kind === 'cart') {
+                    const v = cartPendingView(orderData);
+                    pendingOrders.push({
+                        id: pending.id,
+                        customer_name: orderData.customer_name || 'Client inconnu',
+                        customer_email: orderData.customer_email || '',
+                        pickup_date: v.pickup_date || new Date().toISOString(),
+                        pickup_time: orderData.pickup_time || null,
+                        pickup_date_end: null,
+                        status: 'non_finalisee',
+                        total_amount: orderData.total_amount || null,
+                        product_name: v.product_name,
+                        additional_information: orderData.additional_information || null,
+                        chef_message: null,
+                        created_at: pending.created_at || new Date().toISOString(),
+                        products: { name: v.product_name, image_url: v.image_url },
+                        chef_pickup_date: null,
+                        chef_pickup_time: null,
+                        is_pending: true,
+                        order_ref: pending.order_ref || null
+                    } as any);
+                    continue;
+                }
                 const productImage = orderData.product_id ? productImagesMap.get(orderData.product_id) || null : null;
 
                 pendingOrders.push({

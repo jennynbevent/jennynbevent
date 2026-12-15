@@ -24,7 +24,7 @@
 	import SocialMediaIcons from '$lib/components/client/social-media-icons.svelte';
 	import type { PageData } from './$types';
 	import { hasRemaining } from '$lib/utils/deposit';
-	import { getDeliveryMode, getCustomerQrCode, PICKUP_ADDRESS, PICKUP_MAPS_URL } from '$lib/utils/delivery';
+	import { getDeliveryMode, getCustomerQrCode, PICKUP_ADDRESS, PICKUP_MAPS_URL, PICKUP_PHONE, PICKUP_PHONE_TEL, PICKUP_PHONE_SENTENCE } from '$lib/utils/delivery';
 
 	export let data: PageData;
 
@@ -564,6 +564,7 @@
 							<a href={PICKUP_MAPS_URL} target="_blank" rel="noopener" class="text-sm text-neutral-900 underline underline-offset-2">
 								{PICKUP_ADDRESS}
 							</a>
+							<p class="mt-2 text-sm text-neutral-600">📞 {PICKUP_PHONE_SENTENCE} <a href={PICKUP_PHONE_TEL} class="whitespace-nowrap font-semibold text-neutral-900 underline underline-offset-2">{PICKUP_PHONE}</a>.</p>
 						</div>
 					{:else if deliveryMode === 'email'}
 						<div class="rounded-lg bg-neutral-50 p-3">

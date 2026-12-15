@@ -6,7 +6,7 @@
 import { PUBLIC_SITE_URL } from '$env/static/public';
 import { EMAIL_COLORS, EMAIL_TYPOGRAPHY, EMAIL_SPACING, EMAIL_BORDER_RADIUS, EMAIL_MAX_WIDTH, getShopColors } from './styles';
 import type { OrderEmailExtras } from './order-extras';
-import { PICKUP_ADDRESS, PICKUP_MAPS_URL } from '$lib/utils/delivery';
+import { PICKUP_ADDRESS, PICKUP_MAPS_URL, PICKUP_PHONE, PICKUP_PHONE_TEL, PICKUP_PHONE_SENTENCE } from '$lib/utils/delivery';
 import { formatRentalMoment, rentalDays } from '$lib/utils/rental';
 
 interface EmailHeaderProps {
@@ -349,7 +349,7 @@ export function EmailDeliveryNotice(
 				: 'Votre commande sera à retirer à l’adresse suivante :';
 		return EmailNotice(
 			rental ? 'Adresse de retrait' : 'Retrait de votre commande',
-			`${intro}<br /><a href="${PICKUP_MAPS_URL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; text-decoration: underline;">${PICKUP_ADDRESS}</a><br /><span style="color: ${EMAIL_COLORS.neutral[500]}; font-size: 13px;">Merci de vous présenter au créneau choisi lors de votre commande. En cas d’empêchement, répondez simplement à cet e-mail.</span>`,
+			`${intro}<br /><a href="${PICKUP_MAPS_URL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; text-decoration: underline;">${PICKUP_ADDRESS}</a><br /><span style="color: ${EMAIL_COLORS.neutral[500]}; font-size: 13px;">Merci de vous présenter au créneau choisi lors de votre commande.</span><br /><span style="font-size: 13px;">📞 ${PICKUP_PHONE_SENTENCE} <a href="${PICKUP_PHONE_TEL}" style="color: ${EMAIL_COLORS.neutral[900]}; font-weight: 600; white-space: nowrap;">${PICKUP_PHONE}</a>.</span>`,
 			shopColor
 		);
 	}

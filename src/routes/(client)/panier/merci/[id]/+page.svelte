@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PICKUP_PHONE, PICKUP_PHONE_TEL, PICKUP_PHONE_SENTENCE } from '$lib/utils/delivery';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { ClientFooter } from '$lib/components';
@@ -71,7 +72,8 @@
 		{#if data.pickupDate}
 			<div class="mt-4 rounded-2xl border border-[#ecd8e0] bg-[#FBF6F8] p-4 text-sm">
 				📍 <b>Retrait</b> le {new Date(data.pickupDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}{data.pickupTime ? ' à ' + data.pickupTime.slice(0, 5) : ''}<br />
-				<span class="text-neutral-600">5 Grand Rue de l'Hautil, 78570 Andrésy. Nous vous prévenons par e-mail dès que c'est prêt.</span>
+				<span class="text-neutral-600">5 Grand Rue de l'Hautil, 78570 Andrésy. Nous vous prévenons par e-mail dès que c'est prêt.</span><br />
+				<span class="text-neutral-600">📞 {PICKUP_PHONE_SENTENCE} <a href={PICKUP_PHONE_TEL} class="whitespace-nowrap font-semibold text-neutral-900 underline underline-offset-2">{PICKUP_PHONE}</a>.</span>
 			</div>
 		{/if}
 

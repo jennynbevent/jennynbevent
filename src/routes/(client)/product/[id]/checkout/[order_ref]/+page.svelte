@@ -155,6 +155,15 @@
 	function acceptPaymentInstructions() {
 		paymentInstructionsAccepted = true;
 		showPaymentInstructions = false;
+		// Le client choisit PayPal : la commande apparaît dans « Non finalisée » côté boutique
+		const ref = data.orderData?.order_ref;
+		if (ref) {
+			fetch('/api/paypal-intent', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ref })
+			}).catch(() => {});
+		}
 	}
 
 	// Fonction pour gérer le clic sur le lien de paiement (NE PAS soumettre automatiquement)

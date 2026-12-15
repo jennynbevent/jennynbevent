@@ -112,7 +112,7 @@
 		const a = availabilities.find((x: any) => x.day === day);
 		return !!(a && a.start_time && a.end_time && a.interval_time);
 	})();
-	$: deliveryOk = !hasPrint || (isRelais ? addressOk && phoneOk : !!(pickupDate && (!needsSlot || pickupTime)));
+	$: deliveryOk = !hasPrint || (isRelais ? addressOk && phoneOk : !!(pickupDate && (!needsSlot || pickupTime)) && phoneOk);
 	// Articles « Bientôt de retour » / « Indisponible »
 	$: unavailableMap = (data.unavailable || {}) as Record<string, string>;
 	$: blockedItems = items.filter((i) => unavailableMap[i.productId]);
@@ -362,7 +362,7 @@
 							<input name="customer_email" type="email" bind:value={email} required maxlength="200" placeholder="votre@email.com" autocomplete="email" class="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-none focus:border-[#BC90A5]" />
 						</label>
 						<label class="block">
-							<span class="mb-1.5 block text-sm font-medium">{isRelais ? 'Téléphone * ' : 'Numéro de téléphone (facultatif)'}{#if isRelais}<span class="font-normal text-neutral-500">(pour La Poste)</span>{/if}</span>
+							<span class="mb-1.5 block text-sm font-medium">{isRelais ? 'Téléphone * ' : hasPrint ? 'Numéro de téléphone *' : 'Numéro de téléphone (facultatif)'}{#if isRelais}<span class="font-normal text-neutral-500">(pour La Poste)</span>{/if}</span>
 							<input name="customer_phone" type="tel" bind:value={phone} maxlength="40" placeholder="06 12 34 56 78" autocomplete="tel" class="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-none focus:border-[#BC90A5]" />
 						</label>
 						<label class="block">
@@ -391,7 +391,7 @@
 						</button>
 						{#if !canOrder && items.length}
 							<p class="text-center text-xs text-neutral-500">
-								{blockedItems.length ? `Retirez « ${blockedItems[0].name} » (plus disponible pour le moment).` : !name.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Indiquez votre nom et votre e-mail.' : isRelais ? (!addressOk ? 'Complétez l’adresse de livraison.' : 'Indiquez votre téléphone pour La Poste.') : 'Choisissez la date et le créneau de retrait.'}
+								{blockedItems.length ? `Retirez « ${blockedItems[0].name} » (plus disponible pour le moment).` : !name.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Indiquez votre nom et votre e-mail.' : isRelais ? (!addressOk ? 'Complétez l’adresse de livraison.' : 'Indiquez votre téléphone pour La Poste.') : !(pickupDate && (!needsSlot || pickupTime)) ? 'Choisissez la date et le créneau de retrait.' : 'Indiquez votre numéro de téléphone.'}
 							</p>
 						{/if}
 					</div>
