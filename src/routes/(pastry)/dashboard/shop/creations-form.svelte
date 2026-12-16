@@ -5,11 +5,25 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Images, Upload, X, ArrowLeft, ArrowRight, Loader2, Check } from 'lucide-svelte';
 
-	export let creations: Array<{ image_url: string; title: string | null; subtitle: string | null }> = [];
+	export let creations: Array<{ image_url: string; title: string | null; subtitle: string | null; description?: string | null; text_align?: string | null; creation_date?: string | null }> = [];
 	export let ready = true;
+	/** Colonnes description / alignement / date présentes (commande SQL lancée) */
+	export let details = true;
 
 	const MAX = 12;
-	let items = creations.map((c) => ({ image_url: c.image_url, title: c.title || '', subtitle: c.subtitle || '' }));
+	let items = creations.map((c) => ({
+		image_url: c.image_url,
+		title: c.title || '',
+		subtitle: c.subtitle || '',
+		description: c.description || '',
+		text_align: c.text_align || 'left',
+		creation_date: c.creation_date ? String(c.creation_date).slice(0, 10) : ''
+	}));
+	const ALIGNS = [
+		{ v: 'left', label: '⬅ Gauche' },
+		{ v: 'center', label: '↔ Centre' },
+		{ v: 'right', label: 'Droite ➡' }
+	];
 	let uploading = false;
 	let error = '';
 	let saving = false;
@@ -49,7 +63,7 @@
 				const res = await fetch('/api/upload-option-image', { method: 'POST', body });
 				const result = await res.json().catch(() => ({}));
 				if (!res.ok || !result.url) throw new Error(result.error || "L'envoi a échoué, réessayez.");
-				items = [...items, { image_url: result.url, title: '', subtitle: '' }];
+				items = [...items, { image_url: result.url, title: '', subtitle: '', description: '', text_align: 'left', creation_date: '' }];
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "L'envoi a échoué, réessayez.";
@@ -89,6 +103,11 @@
 		{#if !ready}
 			<p class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
 				Lancez d'abord la commande SQL de la mise à jour dans Supabase pour pouvoir enregistrer vos réalisations.
+			</p>
+		{/if}
+		{#if ready && !details}
+			<p class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+				Lancez la commande SQL de la mise à jour dans Supabase pour pouvoir ajouter une description et une date à vos réalisations.
 			</p>
 		{/if}
 		<form
@@ -136,6 +155,28 @@
 								Sous-texte
 								<input bind:value={item.subtitle} on:input={() => (saved = false)} maxlength="120" placeholder="Ex : Mehendi de Sofia · juin 2026" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal text-neutral-900" />
 							</label>
+							{#if details}
+								<label class="block text-xs font-semibold text-neutral-600">
+									Description <span class="font-normal text-neutral-400">(visible seulement au clic · Entrée pour aller à la ligne)</span>
+									<textarea bind:value={item.description} on:input={() => (saved = false)} maxlength="2000" rows="5" placeholder="Racontez cette réalisation…" class="mt-1 w-full resize-y rounded-lg border px-3 py-2 text-sm font-normal text-neutral-900" style="text-align: {item.text_align};"></textarea>
+								</label>
+								<div class="text-xs font-semibold text-neutral-600">
+									Alignement du texte
+									<div class="mt-1 flex gap-1.5">
+										{#each ALIGNS as a}
+											<button
+												type="button"
+												on:click={() => { item.text_align = a.v; items = items; saved = false; }}
+												class="flex-1 rounded-lg border-[1.5px] px-1 py-1.5 text-xs font-semibold {item.text_align === a.v ? 'border-[#7A4F60] bg-[#FBF6F8] text-[#7A4F60]' : 'border-neutral-200 text-neutral-600'}"
+											>{a.label}</button>
+										{/each}
+									</div>
+								</div>
+								<label class="block text-xs font-semibold text-neutral-600">
+									Date <span class="font-normal text-neutral-400">(facultatif)</span>
+									<input type="date" bind:value={item.creation_date} on:input={() => (saved = false)} class="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal text-neutral-900" />
+								</label>
+							{/if}
 						</div>
 					</div>
 				{/each}

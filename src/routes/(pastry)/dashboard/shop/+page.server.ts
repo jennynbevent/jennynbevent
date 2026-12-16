@@ -88,8 +88,24 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
             .order('display_order', { ascending: true })
     ]);
     const legal = legalResult.error ? null : legalResult.data;
-    const creations = creationsResult.error ? [] : creationsResult.data || [];
+    let creations: any[] = creationsResult.error ? [] : creationsResult.data || [];
     const creationsReady = !creationsResult.error;
+    // Description / alignement / date (colonnes ajoutées séparément : ignorées si absentes)
+    let creationsDetails = false;
+    if (creationsReady && creations.length) {
+        const { data: det, error: detError } = await (locals.supabase as any)
+            .from('shop_creations')
+            .select('id, description, text_align, creation_date')
+            .eq('shop_id', permissions.shopId);
+        if (!detError && det) {
+            creationsDetails = true;
+            const byId = new Map(det.map((d: any) => [d.id, d]));
+            creations = creations.map((c: any) => ({ ...c, ...(byId.get(c.id) || {}) }));
+        }
+    } else if (creationsReady) {
+        const { error: detError } = await (locals.supabase as any).from('shop_creations').select('description').limit(1);
+        creationsDetails = !detError;
+    }
 
     return {
         shop,
@@ -127,6 +143,7 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
         }),
         creations,
         creationsReady,
+        creationsDetails,
         paymentForm: await superValidate(zod(paymentConfigSchema), {
             defaults: (() => {
                 const defaults: { paypal_me?: string; revolut_me?: string; wero_me?: string } = {};
@@ -770,7 +787,7 @@ export const actions: Actions = {
         if (!permissions.shopId) return fail(403, { creationsError: 'Boutique introuvable' });
 
         const fd = await request.formData();
-        let items: Array<{ image_url: string; title?: string; subtitle?: string }> = [];
+        let items: Array<{ image_url: string; title?: string; subtitle?: string; description?: string; text_align?: string; creation_date?: string }> = [];
         try {
             items = JSON.parse(String(fd.get('creations') || '[]'));
         } catch {
@@ -787,15 +804,27 @@ export const actions: Actions = {
             return fail(500, { creationsError: "Impossible d'enregistrer (la commande SQL a-t-elle été lancée ?)" });
         }
         if (items.length) {
-            const { error: insError } = await admin.from('shop_creations').insert(
-                items.map((it, i) => ({
-                    shop_id: permissions.shopId,
-                    image_url: it.image_url,
-                    title: String(it.title || '').slice(0, 80) || null,
-                    subtitle: String(it.subtitle || '').slice(0, 120) || null,
-                    display_order: i
-                }))
+            const baseRows = items.map((it, i) => ({
+                shop_id: permissions.shopId,
+                image_url: it.image_url,
+                title: String(it.title || '').slice(0, 80) || null,
+                subtitle: String(it.subtitle || '').slice(0, 120) || null,
+                display_order: i
+            }));
+            // Description (sauts de ligne gardés, même au début), alignement, date
+            let { error: insError } = await admin.from('shop_creations').insert(
+                baseRows.map((row, i) => {
+                    const it = items[i];
+                    const desc = String(it.description || '').replace(/\r\n/g, '\n').replace(/\s+$/, '').slice(0, 2000);
+                    const align = ['left', 'center', 'right'].includes(String(it.text_align)) ? it.text_align : 'left';
+                    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(it.creation_date || '')) ? it.creation_date : null;
+                    return { ...row, description: desc.trim() ? desc : null, text_align: align, creation_date: date };
+                })
             );
+            if (insError) {
+                // Commande SQL pas encore lancée : on garde au moins photos, titres et sous-textes
+                ({ error: insError } = await admin.from('shop_creations').insert(baseRows));
+            }
             if (insError) {
                 console.error('[creations] insert', insError);
                 return fail(500, { creationsError: "Impossible d'enregistrer les réalisations" });

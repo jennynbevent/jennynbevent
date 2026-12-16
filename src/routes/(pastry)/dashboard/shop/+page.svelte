@@ -45,6 +45,7 @@ import { policiesSchema } from './policies-schema';
 		paymentForm: SuperValidated<any>;
 		creations?: Array<{ image_url: string; title: string | null; subtitle: string | null }>;
 		creationsReady?: boolean;
+		creationsDetails?: boolean;
 		permissions?: {
 			plan: 'free' | 'basic' | 'premium' | 'exempt';
 		};
@@ -142,7 +143,7 @@ import { policiesSchema } from './policies-schema';
 			<LayoutForm layout={layoutState} />
 		{/key}
 	{:else if activeTab === 'creations'}
-		<CreationsForm creations={data.creations || []} ready={data.creationsReady !== false} />
+		<CreationsForm creations={data.creations || []} ready={data.creationsReady !== false} details={data.creationsDetails !== false} />
 	{:else if activeTab === 'policies'}
 		<PoliciesForm data={data.policiesForm} />
 	{:else if activeTab === 'payment'}

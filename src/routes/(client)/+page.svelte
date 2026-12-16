@@ -4,13 +4,40 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { Search, Cake, ArrowLeft, Instagram, Globe, ArrowRight } from 'lucide-svelte';
+	import { Search, Cake, ArrowLeft, Instagram, Globe, ArrowRight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-svelte';
 		import { HOME_DEFAULTS, type HomeSettings } from '$lib/utils/home-settings';
 	import { Menu, X } from 'lucide-svelte';
 
 	$: ({ shop, categories, products, faqs, isShopActive, notFound } =
 		$page.data);
-	$: creations = ($page.data.creations || []) as Array<{ id: string; image_url: string; title: string | null; subtitle: string | null }>;
+	$: creations = ($page.data.creations || []) as Array<{ id: string; image_url: string; title: string | null; subtitle: string | null; description?: string | null; text_align?: string | null; creation_date?: string | null }>;
+
+	// Fenêtre « réalisation » (au clic sur une photo)
+	let crOpen: number | null = null;
+	$: crCurrent = crOpen !== null ? creations[crOpen] : null;
+	function crShow(i: number) {
+		crOpen = i;
+		if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+	}
+	function crClose() {
+		crOpen = null;
+		if (typeof document !== 'undefined') document.body.style.overflow = '';
+	}
+	function crGo(d: number) {
+		if (crOpen === null || !creations.length) return;
+		crOpen = (crOpen + d + creations.length) % creations.length;
+	}
+	function crKey(e: KeyboardEvent) {
+		if (crOpen === null) return;
+		if (e.key === 'Escape') crClose();
+		else if (e.key === 'ArrowRight') crGo(1);
+		else if (e.key === 'ArrowLeft') crGo(-1);
+	}
+	const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+	function crDate(d?: string | null): string {
+		const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+		return m ? `${Number(m[3])} ${MOIS_FR[Number(m[2]) - 1]} ${m[1]}` : '';
+	}
 	$: policyLinks = ($page.data.policyLinks || {}) as { cgv?: boolean; livraison?: boolean; mentions?: boolean; confidentialite?: boolean };
 	$: igHandle = shop?.instagram ? '@' + String(shop.instagram).replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '') : '';
 	$: igUrl = igHandle ? `https://instagram.com/${igHandle.slice(1)}` : '';
@@ -197,6 +224,8 @@
 	$: seoKeywords = `${shop?.name || ''}, décoration événementielle, panneau de bienvenue, QR code mariage, articles personnalisés, commande en ligne, articles sur mesure${hasCustomOrders ? ', demande personnalisée' : ''}, livraison`;
 	$: ogImageUrl = `${$page.url.origin}/og-jnb.png`;
 </script>
+
+<svelte:window on:keydown={crKey} />
 
 <svelte:head>
 	{#if notFound}
@@ -425,15 +454,24 @@
 								class="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:scroll-px-0 md:gap-4 md:px-0"
 							>
 								{#each creations as cr (cr.id)}
-									<div class="relative aspect-[4/5] w-[72%] max-w-[300px] flex-none snap-start overflow-hidden rounded-2xl bg-white shadow-sm md:w-[calc((100%-48px)/4)] md:max-w-none">
-										<img src={cr.image_url} alt={cr.title || 'Réalisation Jnb event'} loading="lazy" class="h-full w-full object-cover" />
+									<button
+										type="button"
+										on:click={() => crShow(creations.indexOf(cr))}
+										class="cr-tile group relative block aspect-[4/5] w-[72%] max-w-[300px] flex-none cursor-pointer snap-start overflow-hidden rounded-2xl bg-white text-left shadow-sm md:w-[calc((100%-48px)/4)] md:max-w-none"
+										aria-label={`Voir la réalisation ${cr.title || ''}`}
+									>
+										<img src={cr.image_url} alt={cr.title || 'Réalisation Jnb event'} loading="lazy" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+										<span class="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-300 group-hover:bg-black/15"></span>
+										<span class="pointer-events-none absolute left-1/2 top-[42%] hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/95 px-4 py-2 text-[13.5px] font-bold opacity-0 shadow-lg transition-opacity duration-300 group-hover:opacity-100 md:flex" style="color: #7A4F60;">
+											<Maximize2 class="h-3.5 w-3.5" /> Voir la réalisation
+										</span>
 										{#if cr.title || cr.subtitle}
 											<div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-3.5 pt-10 text-white">
 												{#if cr.title}<p class="serif text-[20px] font-medium leading-tight md:text-[22px]">{cr.title}</p>{/if}
 												{#if cr.subtitle}<p class="text-[13px] opacity-95">{cr.subtitle}</p>{/if}
 											</div>
 										{/if}
-									</div>
+									</button>
 								{/each}
 							</div>
 							{#if crPages > 1}
@@ -453,6 +491,54 @@
 							</div>
 						{/if}
 					</section>
+				{/if}
+
+				{#if crCurrent}
+					<!-- Fenêtre « réalisation » -->
+					<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+					<div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-0 md:p-6" on:click|self={crClose}>
+						<div class="relative flex h-full w-full flex-col overflow-hidden bg-white md:h-[min(620px,90vh)] md:max-w-[1000px] md:flex-row md:rounded-2xl md:shadow-2xl" role="dialog" aria-modal="true" aria-label={crCurrent.title || 'Réalisation'}>
+							<!-- Photo -->
+							<div class="relative flex h-[52vh] flex-none items-center justify-center bg-[#f3f0ec] md:h-auto md:flex-[1.2]">
+								<img src={crCurrent.image_url} alt={crCurrent.title || 'Réalisation Jnb event'} class="max-h-full max-w-full object-contain" />
+								{#if creations.length > 1}
+									<button type="button" on:click={() => crGo(-1)} class="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 shadow" aria-label="Précédente"><ChevronLeft class="h-5 w-5" style="color: #7A4F60;" /></button>
+									<button type="button" on:click={() => crGo(1)} class="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 shadow" aria-label="Suivante"><ChevronRight class="h-5 w-5" style="color: #7A4F60;" /></button>
+								{/if}
+							</div>
+							<!-- Texte -->
+							<div class="flex min-h-0 flex-1 flex-col">
+								<div class="flex items-center gap-3 border-b px-6 py-4 md:py-5" style="border-color: rgba(0,0,0,0.08);">
+									{#if igHandle}
+										<a href={igUrl} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3">
+											<span class="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-neutral-800"><Instagram class="h-[18px] w-[18px]" /></span>
+											<span class="text-[16px] font-semibold text-neutral-900">{igHandle.slice(1)}</span>
+										</a>
+									{:else}
+										<span class="serif text-[20px]">{shop.name}</span>
+									{/if}
+									<button type="button" on:click={crClose} class="ml-auto flex h-9 w-9 items-center justify-center rounded-full hover:bg-neutral-100" aria-label="Fermer"><X class="h-5 w-5" /></button>
+								</div>
+								<div class="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+									{#if crCurrent.title}<h3 class="serif text-[28px] font-medium leading-tight text-neutral-900 md:text-[32px]">{crCurrent.title}</h3>{/if}
+									{#if crCurrent.subtitle}<p class="mt-1 text-[15px] font-semibold" style="color: #7A4F60;">{crCurrent.subtitle}</p>{/if}
+									{#if crCurrent.description}
+										<p class="mt-4 whitespace-pre-wrap break-words text-[15.5px] leading-[1.7] text-neutral-700" style="text-align: {['left', 'center', 'right'].includes(String(crCurrent.text_align)) ? crCurrent.text_align : 'left'};">{crCurrent.description}</p>
+									{/if}
+								</div>
+								<div class="flex items-center justify-between border-t px-6 py-4 text-[14px] text-neutral-600" style="border-color: rgba(0,0,0,0.08);">
+									<span>{crDate(crCurrent.creation_date)}</span>
+									{#if creations.length > 1}
+										<span class="flex items-center gap-3 font-semibold text-neutral-700">
+											<button type="button" on:click={() => crGo(-1)} class="flex h-8 w-8 items-center justify-center rounded-full border" aria-label="Précédente"><ChevronLeft class="h-4 w-4" style="color: #7A4F60;" /></button>
+											{(crOpen ?? 0) + 1} / {creations.length}
+											<button type="button" on:click={() => crGo(1)} class="flex h-8 w-8 items-center justify-center rounded-full border" aria-label="Suivante"><ChevronRight class="h-4 w-4" style="color: #7A4F60;" /></button>
+										</span>
+									{/if}
+								</div>
+							</div>
+						</div>
+					</div>
 				{/if}
 
 				{#if contactHref}

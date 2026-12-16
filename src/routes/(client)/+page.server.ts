@@ -35,6 +35,16 @@ export const load: PageServerLoad = async ({ locals, setHeaders, parent }) => {
 				.eq('shop_id', shopId)
 				.order('display_order', { ascending: true });
 			if (!crError && data) creations = data;
+			if (creations.length) {
+				const { data: det, error: detError } = await (locals.supabaseServiceRole as any)
+					.from('shop_creations')
+					.select('id, description, text_align, creation_date')
+					.eq('shop_id', shopId);
+				if (!detError && det) {
+					const byId = new Map(det.map((d: any) => [d.id, d]));
+					creations = creations.map((c: any) => ({ ...c, ...((byId.get(c.id) as any) || {}) }));
+				}
+			}
 		}
 
 		// Pas d'ISR : une seule boutique, données toujours fraîches
