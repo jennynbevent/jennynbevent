@@ -247,8 +247,16 @@
 			loadRentalSlots($formData.pickup_date, $formData.pickup_date_end);
 		}
 	}
-	function longDate(d: string) {
-		return new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+	const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+	const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+	// « lundi 4 janvier » (écrit à la main : plus fiable que toLocaleDateString ici)
+	function longDate(d: string | Date | null | undefined): string {
+		if (!d) return '';
+		const iso = d instanceof Date ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d).slice(0, 10);
+		const [y, m, day] = iso.split('-').map(Number);
+		if (!y || !m || !day) return '';
+		const dt = new Date(Date.UTC(y, m - 1, day, 12));
+		return `${JOURS[dt.getUTCDay()]} ${day} ${MOIS[m - 1]}`;
 	}
 	function shortDate(d: string) {
 		const s = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
