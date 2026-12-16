@@ -62,7 +62,7 @@
 		separatorColor: 'rgba(0, 0, 0, 0.3)',
 	};
 
-	type Product = { id: string; name: string; base_price: number; image_url: string | null; category_id: string | null; availability?: string; booking_type?: string };
+	type Product = { id: string; name: string; base_price: number; image_url: string | null; category_id: string | null; availability?: string; booking_type?: string; stock_low?: number | null };
 	type Category = { id: string; name: string; description?: string | null };
 
 	// « Tout voir » : ?categorie=<id> affiche toute la catégorie
@@ -322,7 +322,7 @@
 					{#each currentSection.items as product (product.id)}
 						<a href={productHref(product.id)} class="group block">
 							<div class="relative aspect-square overflow-hidden rounded-xl bg-white shadow-sm">
-{#if availabilityBadge(product.availability)}<span class="absolute left-2 top-2 z-10 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold shadow {product.availability === 'soon' ? 'text-[#a3376a]' : 'text-neutral-600'}">{availabilityBadge(product.availability)}</span>{/if}
+{#if availabilityBadge(product.availability)}<span class="absolute left-2 top-2 z-10 rounded-full px-2.5 py-1 text-[11px] font-bold shadow {product.availability === 'out' ? 'bg-[#fde4e4] text-[#b42318]' : product.availability === 'soon' ? 'bg-white text-[#a3376a]' : 'bg-white text-neutral-600'}">{product.availability === 'out' ? 'Épuisé' : availabilityBadge(product.availability)}</span>{:else if product.stock_low}<span class="absolute left-2 top-2 z-10 rounded-full bg-[#fff1dc] px-2.5 py-1 text-[11px] font-bold text-[#a15c00] shadow">Plus que {product.stock_low}</span>{/if}
 								{#if product.image_url}
 									<img src={product.image_url} alt={product.name} loading="lazy" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 {availabilityBadge(product.availability) ? 'opacity-50 grayscale' : ''}" />
 								{:else}
@@ -392,7 +392,7 @@
 							{#each section.items.slice(0, 4) as product (product.id)}
 								<a href={productHref(product.id)} class="group block w-[44%] flex-none snap-start md:w-auto">
 									<div class="relative aspect-square overflow-hidden rounded-xl bg-white shadow-sm">
-{#if availabilityBadge(product.availability)}<span class="absolute left-2 top-2 z-10 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold shadow {product.availability === 'soon' ? 'text-[#a3376a]' : 'text-neutral-600'}">{availabilityBadge(product.availability)}</span>{/if}
+{#if availabilityBadge(product.availability)}<span class="absolute left-2 top-2 z-10 rounded-full px-2.5 py-1 text-[11px] font-bold shadow {product.availability === 'out' ? 'bg-[#fde4e4] text-[#b42318]' : product.availability === 'soon' ? 'bg-white text-[#a3376a]' : 'bg-white text-neutral-600'}">{product.availability === 'out' ? 'Épuisé' : availabilityBadge(product.availability)}</span>{:else if product.stock_low}<span class="absolute left-2 top-2 z-10 rounded-full bg-[#fff1dc] px-2.5 py-1 text-[11px] font-bold text-[#a15c00] shadow">Plus que {product.stock_low}</span>{/if}
 										{#if product.image_url}
 											<img src={product.image_url} alt={product.name} loading="lazy" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 {availabilityBadge(product.availability) ? 'opacity-50 grayscale' : ''}" />
 										{:else}

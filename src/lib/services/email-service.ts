@@ -360,6 +360,25 @@ export class EmailService {
     /**
      * Envoie une notification de nouvelle commande au pâtissier
      */
+    static async sendLowStock({ to, productName, left, customerName, editUrl }: { to: string; productName: string; left: number; customerName?: string | null; editUrl: string }) {
+        const resend = getResend();
+        if (!resend) return { success: false };
+        try {
+            const { LowStockEmail } = await import('$lib/emails/low-stock');
+            const { error } = await resend.emails.send({
+                from: 'Jennynbevent <contact@jennynbevent.com>',
+                to: [to],
+                subject: left <= 0 ? `Rupture de stock – ${productName}` : `Stock bas – ${productName}`,
+                html: LowStockEmail({ productName, left, customerName, editUrl })
+            });
+            if (error) throw error;
+            return { success: true };
+        } catch (e) {
+            console.error('[EmailService] low stock', e);
+            return { success: false };
+        }
+    }
+
     static async sendOrderNotification({
         pastryEmail,
         customerName,

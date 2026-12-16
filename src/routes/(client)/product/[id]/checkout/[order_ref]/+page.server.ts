@@ -1,4 +1,5 @@
 import { error, redirect, fail } from '@sveltejs/kit';
+import { checkStock, lineQuantity } from '$lib/stock/server';
 import type { PageServerLoad, Actions } from './$types';
 import { EmailService } from '$lib/services/email-service';
 import { ErrorLogger } from '$lib/services/error-logging';
@@ -105,6 +106,15 @@ export const actions: Actions = {
 		if (!isStripeConfigured()) return fail(400, { success: false, error: 'Paiement par carte indisponible' });
 		const formData = await request.formData();
 		const orderRef = ((formData.get('orderRef') as string) || params.order_ref || '').trim();
+		// Stock : dernière vérification avant le paiement par carte
+		{
+			const { data: pending } = await (locals.supabaseServiceRole as any).from('pending_orders').select('order_data').eq('order_ref', orderRef).maybeSingle();
+			const od = pending?.order_data;
+			if (od?.product_id && !od.pickup_date_end && !/e-mail/i.test(String(od.customization_data?.['Mode de remise']?.value || ''))) {
+				const stockError = await checkStock(locals.supabaseServiceRole as any, [{ product_id: od.product_id, quantity: lineQuantity(od.customization_data) }]);
+				if (stockError) return fail(400, { success: false, error: stockError });
+			}
+		}
 		try {
 			const checkoutUrl = await createProductCheckout(locals.supabaseServiceRole as any, orderRef, url.origin);
 			return { success: true, checkoutUrl };
@@ -203,6 +213,12 @@ export const actions: Actions = {
 				.single();
 
 			if (orderError || !order) throw error(500, 'Erreur lors de la création de la commande');
+
+			// Stock des articles suivis
+			{
+				const { deductStockForOrders } = await import('$lib/stock/server');
+				await deductStockForOrders(locals.supabaseServiceRole as any, [order.id]);
+			}
 
 			const { logEventAsync, Events } = await import('$lib/utils/analytics');
 			logEventAsync(

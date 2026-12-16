@@ -112,6 +112,27 @@ export async function loadShopCatalog(
         } catch {
             /* colonne absente */
         }
+        // Stock : « Plus que X » / « Rupture de stock » (colonnes ajoutées séparément : ignorées si absentes)
+        try {
+            const { data: st, error: stError } = await (supabase as any)
+                .from('products')
+                .select('id, booking_type, track_stock, stock_quantity, stock_alert')
+                .eq('shop_id', shopId)
+                .eq('is_active', true)
+                .eq('track_stock', true);
+            if (!stError && st?.length) {
+                const map = new Map(st.map((r: any) => [r.id, r]));
+                products = products.map((p: any) => {
+                    const r: any = map.get(p.id);
+                    if (!r || r.booking_type === 'reservation') return p;
+                    const q = Number(r.stock_quantity) || 0;
+                    if (q <= 0) return p.availability === 'available' || !p.availability ? { ...p, availability: 'out' } : p;
+                    return q <= (r.stock_alert ?? 3) ? { ...p, stock_low: q } : p;
+                });
+            }
+        } catch {
+            /* colonnes absentes */
+        }
 
         // 3. Structurer les données du catalogue
         const catalogData = {

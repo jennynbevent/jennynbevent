@@ -123,6 +123,9 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
                 show_photo_upload: !!(product as any).show_photo_upload,
                 ship_days: (product as any).ship_days ?? null,
                 availability: (product as any).availability || 'available',
+                track_stock: !!(product as any).track_stock,
+                stock_quantity: Number((product as any).stock_quantity) || 0,
+                stock_alert: (product as any).stock_alert ?? 3,
                 parcel_size: (product as any).parcel_size || 'medium',
                 customizationFields: customizationFields
             }
@@ -187,7 +190,7 @@ export const actions: Actions = {
         }
 
         // Extraire les données validées
-        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, max_reservation_days, caution_amount, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, customizationFields } = form.data;
+        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, max_reservation_days, caution_amount, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, track_stock, stock_quantity, stock_alert, customizationFields } = form.data;
 
         // Récupérer toutes les nouvelles images depuis formData
         const newImageFiles: File[] = [];
@@ -421,6 +424,9 @@ export const actions: Actions = {
                 show_photo_upload: booking_type === 'reservation' ? false : !!show_photo_upload,
                 ship_days: ship_days ?? null,
                 availability: availability || 'available',
+                track_stock: booking_type === 'reservation' ? false : !!track_stock,
+                stock_quantity: Math.max(0, Number(stock_quantity) || 0),
+                stock_alert: Math.max(0, Number(stock_alert ?? 3)),
                 parcel_size: parcel_size || 'medium'
             };
 

@@ -432,6 +432,12 @@ export const actions: Actions = {
                 return fail(500, { error: 'Erreur lors de la création de la commande' });
             }
 
+            // Stock des articles suivis
+            {
+                const { deductStockForOrders } = await import('$lib/stock/server');
+                await deductStockForOrders(locals.supabaseServiceRole as any, [order.id]);
+            }
+
             // Tracking: Order received
             const { logEventAsync, Events } = await import('$lib/utils/analytics');
             logEventAsync(
@@ -865,6 +871,10 @@ export const actions: Actions = {
                 })
                 .eq('id', params.id)
                 .eq('shop_id', shop.id);
+            if (!updateError) {
+                const { restoreStockForOrder } = await import('$lib/stock/server');
+                await restoreStockForOrder(locals.supabaseServiceRole as any, params.id);
+            }
 
             if (updateError) {
                 await ErrorLogger.logCritical(updateError, {
@@ -1575,6 +1585,10 @@ export const actions: Actions = {
                 .update({ status: 'refused', refused_by: 'pastry_chef' })
                 .eq('id', params.id)
                 .eq('shop_id', shop.id);
+            if (!updateError) {
+                const { restoreStockForOrder } = await import('$lib/stock/server');
+                await restoreStockForOrder(locals.supabaseServiceRole as any, params.id);
+            }
 
             if (updateError) {
                 return fail(500, { error: 'Erreur lors de la mise à jour de la commande' });
@@ -1695,6 +1709,12 @@ export const actions: Actions = {
 
             // Les commandes payées par carte peuvent aussi être supprimées (ex. commandes de test).
             // La suppression ne rembourse pas : le remboursement se fait dans Stripe.
+
+            // Stock : une commande supprimée (non terminée) rend son stock
+            if ((order as any).status !== 'completed') {
+                const { restoreStockForOrder } = await import('$lib/stock/server');
+                await restoreStockForOrder(locals.supabaseServiceRole as any, params.id);
+            }
 
             // Supprimer la commande
             // Utiliser supabaseServiceRole pour contourner les RLS (comme pour d'autres opérations sensibles)

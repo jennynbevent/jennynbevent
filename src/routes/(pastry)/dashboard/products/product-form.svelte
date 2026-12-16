@@ -122,6 +122,9 @@
 		$formData.show_photo_upload = !!initialData.show_photo_upload;
 		$formData.ship_days = initialData.ship_days ?? null;
 		$formData.availability = initialData.availability || 'available';
+		$formData.track_stock = !!initialData.track_stock;
+		$formData.stock_quantity = initialData.stock_quantity ?? 0;
+		$formData.stock_alert = initialData.stock_alert ?? 3;
 		$formData.parcel_size = initialData.parcel_size || 'medium';
 		// Charger les images existantes
 		if (initialData.images && Array.isArray(initialData.images)) {
@@ -714,6 +717,40 @@
 					</div>
 					<p class="text-xs text-muted-foreground">Pour cacher complètement l'article, utilise l'interrupteur dans la liste des articles.</p>
 				</div>
+
+				{#if $formData.booking_type !== 'reservation'}
+					<!-- Gestion de stock -->
+					<div class="space-y-3 rounded-lg border border-gray-200 p-4">
+						<label class="flex cursor-pointer items-center gap-3">
+							<input type="checkbox" name="track_stock" bind:checked={$formData.track_stock} class="h-4 w-4" />
+							<span class="text-sm font-medium">Suivre le stock de cet article</span>
+						</label>
+						<p class="text-xs text-muted-foreground">
+							À activer seulement pour les articles en quantité limitée (ex. tasses, cadres numéro de table). Les créations faites sur commande restent sans stock.
+						</p>
+						{#if $formData.track_stock}
+							<div class="grid gap-3 sm:grid-cols-2">
+								<Form.Field {form} name="stock_quantity">
+									<Form.Control let:attrs>
+										<Form.Label>Quantité en stock</Form.Label>
+										<Input {...attrs} bind:value={$formData.stock_quantity} type="number" min="0" step="1" inputmode="numeric" />
+									</Form.Control>
+									<Form.FieldErrors />
+								</Form.Field>
+								<Form.Field {form} name="stock_alert">
+									<Form.Control let:attrs>
+										<Form.Label>M'alerter quand il en reste</Form.Label>
+										<Input {...attrs} bind:value={$formData.stock_alert} type="number" min="0" step="1" inputmode="numeric" />
+									</Form.Control>
+									<Form.FieldErrors />
+								</Form.Field>
+							</div>
+							<p class="text-xs text-muted-foreground">
+								Les clients voient le stock seulement quand il est bas : « Plus que {$formData.stock_alert || 0} en stock ». À 0, l'article passe en « Rupture de stock ». Le stock baisse tout seul à chaque commande payée et remonte si tu refuses ou supprimes une commande.
+							</p>
+						{/if}
+					</div>
+				{/if}
 
 				{#if $formData.booking_type !== 'reservation'}
 					<div class="space-y-2">

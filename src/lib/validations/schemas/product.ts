@@ -70,6 +70,16 @@ export const productBaseSchema = z.object({
     ).default(null),
     // Disponibilité en boutique (sans cacher l'article)
     availability: z.enum(['available', 'soon', 'unavailable']).default('available'),
+    // Gestion de stock (articles en quantité limitée)
+    track_stock: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.boolean()).default(false),
+    stock_quantity: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 0 : typeof val === 'string' ? parseInt(val, 10) : val),
+        z.number().int('Nombre entier').min(0, 'Minimum 0').max(100000, 'Maximum 100000')
+    ).default(0),
+    stock_alert: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 3 : typeof val === 'string' ? parseInt(val, 10) : val),
+        z.number().int('Nombre entier').min(0, 'Minimum 0').max(100000, 'Maximum 100000')
+    ).default(3),
     min_reservation_days: z.preprocess(
         (val) => {
             if (val === '' || val === undefined) return undefined;
@@ -118,7 +128,10 @@ export const updateProductSchema = productBaseSchema.pick({
     show_photo_upload: true,
     parcel_size: true,
     ship_days: true,
-    availability: true
+    availability: true,
+    track_stock: true,
+    stock_quantity: true,
+    stock_alert: true
 });
 // Note: images ne sont pas dans le schéma car elles sont gérées manuellement via FormData
 

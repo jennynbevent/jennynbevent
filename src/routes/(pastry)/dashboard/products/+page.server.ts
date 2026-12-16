@@ -35,6 +35,21 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
         }
     }
 
+    // Stock de chaque article (colonnes ajoutées séparément : ignorées si absentes)
+    if (Array.isArray(products) && products.length) {
+        const { data: st, error: stError } = await (locals.supabase as any)
+            .from('products')
+            .select('id, booking_type, track_stock, stock_quantity, stock_alert')
+            .in('id', products.map((p: { id: string }) => p.id));
+        if (!stError && st) {
+            const byId = new Map(st.map((r: any) => [r.id, r]));
+            products = products.map((p: any) => {
+                const r: any = byId.get(p.id);
+                return r ? { ...p, booking_type: r.booking_type, track_stock: !!r.track_stock, stock_quantity: Number(r.stock_quantity) || 0, stock_alert: r.stock_alert ?? 3 } : p;
+            });
+        }
+    }
+
     // Sous-titres des catégories (colonne ajoutée séparément : ignorée si absente)
     if (Array.isArray(categories) && categories.length) {
         const { data: extra } = await (locals.supabase as any)

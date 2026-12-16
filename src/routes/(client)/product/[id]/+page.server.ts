@@ -6,6 +6,7 @@ import { createLocalDynamicSchema, createCartSchema } from './schema';
 import { buildSelectedOptions, totalWithOptions, optionLines, REMISE_EMAIL } from '$lib/cart/options';
 import { ErrorLogger } from '$lib/services/error-logging';
 import { RENTAL_KEYS, RENTAL_MODE_LABEL, rentalDays, euro } from '$lib/utils/rental';
+import { checkStock, lineQuantity } from '$lib/stock/server';
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 	try {
@@ -116,11 +117,25 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 				shipDays = typeof av.ship_days === 'number' ? av.ship_days : null;
 			}
 		}
+		// Stock (colonnes ajoutées séparément : ignorées si absentes)
+		let stockLow: number | null = null;
+		{
+			const { data: st, error: stError } = await (locals.supabaseServiceRole as any)
+				.from('products')
+				.select('track_stock, stock_quantity, stock_alert')
+				.eq('id', product.id)
+				.single();
+			if (!stError && st?.track_stock && product.booking_type !== 'reservation') {
+				const q = Number(st.stock_quantity) || 0;
+				if (q <= 0 && availability === 'available') availability = 'out';
+				else if (q > 0 && q <= (st.stock_alert ?? 3)) stockLow = q;
+			}
+		}
 
 		const dynamicSchema = createLocalDynamicSchema(customFields || []);
 		return {
 			shop,
-			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, ship_days: shipDays, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
+			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
 			productImages,
 			customForm,
 			customFields: customFields || [],
@@ -190,6 +205,14 @@ export const actions: Actions = {
 		const total = totalWithOptions(product.base_price || 0, selectedOptions);
 		if (mode === 'email') {
 			selectedOptions['Mode de remise'] = { value: REMISE_EMAIL, type: 'short-text', price: 0, fieldId: 'delivery_mode', fieldType: 'short-text' };
+		}
+
+		// Stock (articles « Suivre le stock »)
+		if (mode !== 'email') {
+			const stockError = await checkStock(locals.supabaseServiceRole as any, [
+				{ product_id: product.id, quantity: lineQuantity(selectedOptions) }
+			]);
+			if (stockError) return fail(400, { form, error: stockError });
 		}
 
 		const { data: ref, error: refError } = await (locals.supabaseServiceRole as any).rpc('generate_order_ref');
@@ -486,6 +509,17 @@ export const actions: Actions = {
 						value: `${euro(totalPrice - due)} en espèces`,
 						fieldId: 'rental_balance'
 					};
+				}
+			}
+
+			// Stock (articles « Suivre le stock ») : pas pour les locations ni les fichiers par e-mail
+			if (!isRental && !isEmailDelivery) {
+				const stockError = await checkStock(locals.supabaseServiceRole as any, [
+					{ product_id: product.id, quantity: lineQuantity(selectedOptions) }
+				]);
+				if (stockError) {
+					setError(form, '', stockError);
+					return fail(400, { form, error: stockError });
 				}
 			}
 

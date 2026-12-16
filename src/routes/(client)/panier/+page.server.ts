@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import type { CartData, CartLine } from '$lib/cart/server';
 import { readDeliverySettings, cartParcelSize, shippingFee, readShipAddress, pointAllowed } from '$lib/delivery/settings';
+import { checkStock, lineQuantity, readStock } from '$lib/stock/server';
 
 /** Réglages de livraison + taille de colis des articles en vente */
 async function deliveryData(locals: App.Locals, shopId: string) {
@@ -165,6 +166,15 @@ export const actions: Actions = {
 		}
 
 		const printLines = lines.filter((l) => l.delivery_mode === 'print');
+
+		// Stock (articles « Suivre le stock »)
+		{
+			const stockError = await checkStock(
+				locals.supabaseServiceRole as any,
+				printLines.map((l) => ({ product_id: l.product_id, quantity: lineQuantity(l.customization_data) }))
+			);
+			if (stockError) return fail(400, { error: stockError + ' Retirez ou modifiez cet article dans votre panier.' });
+		}
 		let finalDate: string | null = null;
 		let finalTime: string | null = null;
 		const itemsTotal = Math.round(lines.reduce((s, l) => s + l.total_amount, 0) * 100) / 100;

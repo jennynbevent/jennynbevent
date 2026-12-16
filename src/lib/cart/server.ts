@@ -157,6 +157,12 @@ export async function finalizeCart(
 		throw new Error('Création de la commande impossible');
 	}
 
+	// Stock des articles suivis
+	{
+		const { deductStockForOrders } = await import('$lib/stock/server');
+		await deductStockForOrders(admin, inserted.map((o: any) => o.id));
+	}
+
 	// Les articles du panier ne sont plus « en attente »
 	await (admin as any)
 		.from('pending_orders')

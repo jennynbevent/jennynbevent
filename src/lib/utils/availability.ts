@@ -13,6 +13,7 @@ export function normalizeAvailability(v: unknown): Availability {
 
 /** Texte de l'étiquette affichée au client (null si disponible) */
 export function availabilityBadge(v: unknown): string | null {
+	if (v === 'out') return 'Rupture de stock'; // stock à 0 (gestion de stock)
 	const a = normalizeAvailability(v);
 	if (a === 'soon') return '⏳ Bientôt de retour';
 	if (a === 'unavailable') return 'Indisponible';

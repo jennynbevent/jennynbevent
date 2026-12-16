@@ -298,6 +298,7 @@
 							style={`color: ${unavailableLabel ? '#c9b3bd' : customizations?.button_color || '#BC90A5'}; font-weight: 600;`}
 						>
 							{formatPrice(product.base_price)}{#if product.booking_type === 'reservation'}<span class="text-base font-semibold"> / jour</span>{/if}
+							{#if product.stock_low && !unavailableLabel}<span class="ml-2 inline-flex translate-y-[-2px] items-center rounded-full bg-[#fff1dc] px-3 py-1 align-middle text-[13px] font-semibold text-[#a15c00]">🔥 Plus que {product.stock_low} en stock</span>{/if}
 						</p>
 						{#if product.description}
 							<p
@@ -345,7 +346,7 @@
 						<div class="space-y-5">
 							<div class="rounded-2xl border border-[#f3cfe0] bg-[#fdf0f5] p-4 text-[15px] leading-relaxed text-[#7A4F60]">
 								<b>{unavailableLabel}</b><br />
-								Cet article n'est pas disponible à la commande pour le moment. Revenez bientôt, ou
+								{product.availability === 'out' ? 'Cet article est épuisé pour le moment. Revenez bientôt, ou' : "Cet article n'est pas disponible à la commande pour le moment. Revenez bientôt, ou"}
 								<a href="/contact" class="underline">contactez-moi</a> si vous avez une question.
 							</div>
 							<div class="flex gap-3">

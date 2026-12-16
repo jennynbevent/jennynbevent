@@ -305,6 +305,12 @@ async function finalizeProduct(admin: SupabaseClient, orderRef: string, paidAmou
 		throw new Error('Création de la commande impossible');
 	}
 
+	// Stock des articles suivis
+	{
+		const { deductStockForOrders } = await import('$lib/stock/server');
+		await deductStockForOrders(admin, [order.id]);
+	}
+
 	// E-mails : confirmation au client + notification à la boutique
 	try {
 		const shopColor = await getShopColorFromShopId(admin, orderData.shop_id);

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { AVAILABILITY_OPTIONS } from '$lib/utils/availability';
+	import { stockState } from '$lib/stock/shared';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { writable } from 'svelte/store';
@@ -61,6 +62,9 @@
 
 	// État pour la confirmation de suppression
 	let confirmingDeleteId: string | null = null;
+
+	// Articles suivis en stock bas ou en rupture
+	$: lowStock = (products || []).filter((p: any) => p.track_stock && p.is_active !== false && Number(p.stock_quantity) <= Number(p.stock_alert ?? 3));
 
 	// Filtrer les produits quand la catégorie change
 	$: filteredProducts =
@@ -311,6 +315,17 @@
 		</div>
 	</div>
 
+	<!-- Alerte stock -->
+	{#if lowStock.length > 0}
+		<div class="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+			<span>⚠️</span>
+			<span>
+				<b>{lowStock.length} article{lowStock.length > 1 ? 's' : ''} bientôt épuisé{lowStock.length > 1 ? 's' : ''}</b> ·
+				{lowStock.map((p) => `${p.name} (${p.stock_quantity})`).join(', ')}
+			</span>
+		</div>
+	{/if}
+
 	<!-- Liste des articles -->
 	<div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
 		{#if filteredProducts && filteredProducts.length > 0}
@@ -364,6 +379,20 @@
 								<Badge variant="outline">
 									{product.category?.name || 'Général'}
 								</Badge>
+								{#if product.track_stock}
+									{@const st = stockState({ track: true, quantity: product.stock_quantity, alert: product.stock_alert })}
+									<span
+										class="ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold {st === 'out'
+											? 'bg-red-100 text-red-700'
+											: st === 'low'
+												? 'bg-amber-100 text-amber-800'
+												: 'bg-green-100 text-green-800'}"
+									>
+										{st === 'out' ? 'Rupture · 0' : st === 'low' ? `Stock bas · ${product.stock_quantity}` : `En stock · ${product.stock_quantity}`}
+									</span>
+								{:else if product.booking_type !== 'reservation'}
+									<span class="ml-2 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-500">Sur commande</span>
+								{/if}
 							</div>
 
 							<!-- Disponibilité en boutique -->

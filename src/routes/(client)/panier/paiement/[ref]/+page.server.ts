@@ -2,6 +2,7 @@ import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { isStripeConfigured, createCartCheckout, finalizeStripeSession } from '$lib/stripe/shop-payments';
 import { loadPendingCart, finalizeCart, emailLines } from '$lib/cart/server';
+import { checkStock, lineQuantity } from '$lib/stock/server';
 
 const REF_RE = /^[0-9A-Za-z]{6,12}$/;
 
@@ -74,6 +75,15 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 export const actions: Actions = {
 	card: async ({ params, locals, url }) => {
 		if (!isStripeConfigured()) return fail(400, { error: 'Paiement par carte indisponible' });
+		// Stock : dernière vérification avant le paiement par carte
+		const pendingCart = await loadPendingCart(locals.supabaseServiceRole as any, params.ref);
+		if (pendingCart) {
+			const stockError = await checkStock(
+				locals.supabaseServiceRole as any,
+				pendingCart.lines.filter((l) => l.delivery_mode !== 'email').map((l) => ({ product_id: l.product_id, quantity: lineQuantity(l.customization_data) }))
+			);
+			if (stockError) return fail(400, { error: stockError + ' Modifiez votre panier pour continuer.' });
+		}
 		try {
 			const checkoutUrl = await createCartCheckout(locals.supabaseServiceRole as any, params.ref, url.origin);
 			return { checkoutUrl };
