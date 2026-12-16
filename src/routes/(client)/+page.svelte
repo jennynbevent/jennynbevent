@@ -410,7 +410,7 @@
 				{/each}
 
 				{#if creations.length > 0}
-					<section class="mt-6 py-8" aria-label="Nos réalisations">
+					<section class="mt-6 border-t pb-8 pt-12" style="border-color: rgba(0,0,0,0.08);" aria-label="Nos réalisations">
 						<div class="text-center">
 							<h2 class="serif inline text-[34px] font-medium leading-tight md:text-[44px]">Nos réalisations</h2>
 							{#if igHandle}
