@@ -938,6 +938,10 @@
 							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Remise :</span>
 							<span class="text-right text-neutral-900" style={customStyles.textStyle}>Retrait à Andrésy (78) · Location</span>
 						</div>
+						<div class="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${customizations?.button_color || '#BC90A5'}; background-color: ${customizations?.button_color || '#BC90A5'}14;`}>
+							<span>📍</span>
+							<span>L'adresse exacte à Andrésy vous sera communiquée à la confirmation de la commande et par e-mail.</span>
+						</div>
 					{:else}
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-semibold text-neutral-700" style="font-weight: 600;">Article :</span>

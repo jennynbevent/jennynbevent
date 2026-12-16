@@ -589,6 +589,10 @@
 							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Remise :</span>
 							<span class="text-sm text-neutral-900 text-right">{RENTAL_MODE_LABEL}</span>
 						</div>
+						<div class="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${data.customizations?.button_color || '#BC90A5'}; background-color: ${data.customizations?.button_color || '#BC90A5'}14;`}>
+							<span>📍</span>
+							<span>L'adresse exacte à Andrésy vous sera communiquée à la confirmation de la commande et par e-mail.</span>
+						</div>
 					{:else}
 					<!-- Prix de base -->
 					<div class="flex items-center justify-between gap-2">
