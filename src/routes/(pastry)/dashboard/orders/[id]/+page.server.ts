@@ -1701,10 +1701,27 @@ export const actions: Actions = {
                 .select('id, stripe_payment_intent_id, stripe_session_id, status')
                 .eq('id', params.id)
                 .eq('shop_id', shopId)
-                .single();
+                .maybeSingle();
 
             if (orderError || !order) {
-                return fail(404, { error: 'Commande non trouvée' });
+                // Commande « Non finalisée » : elle se trouve dans pending_orders
+                const { data: pending } = await (locals.supabaseServiceRole as any)
+                    .from('pending_orders')
+                    .select('id, order_data')
+                    .eq('id', params.id)
+                    .maybeSingle();
+                if (!pending || pending.order_data?.shop_id !== shopId) {
+                    return fail(404, { error: 'Commande non trouvée' });
+                }
+                const { error: delPendingError } = await (locals.supabaseServiceRole as any)
+                    .from('pending_orders')
+                    .delete()
+                    .eq('id', params.id);
+                if (delPendingError) {
+                    console.error('Error deleting pending order:', delPendingError);
+                    return fail(500, { error: 'Erreur lors de la suppression de la commande' });
+                }
+                return { message: 'Commande supprimée avec succès' };
             }
 
             // Les commandes payées par carte peuvent aussi être supprimées (ex. commandes de test).

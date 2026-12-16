@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	let deleteOrderError = '';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import QuoteForm from './quote-form.svelte';
@@ -1407,9 +1408,14 @@
 										method="POST"
 										action="?/deleteOrder"
 										use:enhance={() => {
+											deleteOrderError = '';
 											return async ({ result }) => {
 												if (result.type === 'success') {
 													goto('/dashboard/orders');
+												} else if (result.type === 'failure') {
+													deleteOrderError = String(result.data?.error || 'La suppression a échoué.');
+												} else if (result.type === 'error') {
+													deleteOrderError = 'La suppression a échoué. Réessayez.';
 												}
 											};
 										}}
@@ -1424,6 +1430,7 @@
 											<Trash2 class="h-4 w-4" />
 											Confirmer la suppression
 										</Button>
+										{#if deleteOrderError}<p class="mt-2 text-sm text-red-600">{deleteOrderError}</p>{/if}
 									</form>
 									<Button
 										type="button"
