@@ -5,7 +5,7 @@ import { zod } from 'sveltekit-superforms/adapters';
 import { createLocalDynamicSchema, createCartSchema } from './schema';
 import { buildSelectedOptions, totalWithOptions, optionLines, REMISE_EMAIL } from '$lib/cart/options';
 import { ErrorLogger } from '$lib/services/error-logging';
-import { RENTAL_KEYS, RENTAL_MODE_LABEL, rentalDays, euro } from '$lib/utils/rental';
+import { RENTAL_KEYS, RENTAL_MODE_LABEL, RENTAL_QTY_KEY, RENTAL_ACTIVE_STATUSES, rentalDays, rentalUsage, rentalBlockedDays, rentalConflict, euro } from '$lib/utils/rental';
 import { checkStock, lineQuantity } from '$lib/stock/server';
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
@@ -52,23 +52,31 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 		if (!shop || !product) throw error(404, !shop ? 'Boutique non trouvée' : 'Produit non trouvé');
 		if (!shop.is_visible && !url.searchParams.get('preview')) throw error(404, 'Boutique non trouvée');
 
-		// Plages déjà réservées pour ce produit (réservations actives avec pickup_date_end)
+		// Locations : exemplaires occupés par jour (plusieurs exemplaires + jours de battement)
 		let reservedRanges: Array<{ start_date: string; end_date: string }> = [];
-		const { data: reservedOrders } = await (locals.supabaseServiceRole as any)
-			.from('orders')
-			.select('pickup_date, pickup_date_end')
-			.eq('product_id', product.id)
-			.not('pickup_date_end', 'is', null)
-			.in('status', ['pending', 'quoted', 'confirmed', 'to_verify']);
-		if (reservedOrders?.length) {
-			reservedRanges = reservedOrders.map((row: { pickup_date: string; pickup_date_end: string }) => {
-				const start = row.pickup_date;
-				const end = row.pickup_date_end;
-				return {
-					start_date: typeof start === 'string' ? start.slice(0, 10) : (start as any)?.toISOString?.()?.slice(0, 10) ?? '',
-					end_date: typeof end === 'string' ? end.slice(0, 10) : (end as any)?.toISOString?.()?.slice(0, 10) ?? ''
-				};
-			}).filter((r: { start_date: string; end_date: string }) => r.start_date && r.end_date);
+		let rentalUnits = 1;
+		let rentalBuffer = 0;
+		let rentalUsageMap: Record<string, number> = {};
+		if (product.booking_type === 'reservation') {
+			const { data: ru, error: ruError } = await (locals.supabaseServiceRole as any)
+				.from('products')
+				.select('rental_units, rental_buffer_days')
+				.eq('id', product.id)
+				.single();
+			if (!ruError && ru) {
+				rentalUnits = Math.max(1, Number(ru.rental_units) || 1);
+				rentalBuffer = Math.max(0, Number(ru.rental_buffer_days) || 0);
+			}
+			const { data: reservedOrders } = await (locals.supabaseServiceRole as any)
+				.from('orders')
+				.select('pickup_date, pickup_date_end, customization_data')
+				.eq('product_id', product.id)
+				.not('pickup_date_end', 'is', null)
+				.gte('pickup_date_end', new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10))
+				.in('status', RENTAL_ACTIVE_STATUSES);
+			const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+			rentalUsageMap = rentalUsage(reservedOrders || [], rentalBuffer, today);
+			reservedRanges = rentalBlockedDays(rentalUsageMap, rentalUnits, 1).map((d) => ({ start_date: d, end_date: d }));
 		}
 
 		// Option « mode de remise + QR code » (colonne ajoutée séparément : ignorée si absente)
@@ -143,6 +151,8 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 			unavailabilities: unavailabilities || [],
 			datesWithLimitReached: datesWithLimitReached || [],
 			reservedRanges,
+			rentalUnits,
+			rentalUsage: rentalUsageMap,
 			orderLimitStats: null,
 			form: await superValidate(zod(dynamicSchema)),
 			cartForm: await superValidate(zod(createCartSchema(customFields || [])), { id: 'cart' })
@@ -299,6 +309,12 @@ export const actions: Actions = {
 					.eq('id', product.id)
 					.single();
 				if (!rentError && rent) Object.assign(product, rent);
+				const { data: ru, error: ruError } = await (locals.supabaseServiceRole as any)
+					.from('products')
+					.select('rental_units, rental_buffer_days')
+					.eq('id', product.id)
+					.single();
+				if (!ruError && ru) Object.assign(product, ru);
 			}
 
 			let showDeliveryOptions = false;
@@ -334,6 +350,7 @@ export const actions: Actions = {
 				pickup_time,
 				pickup_date_end,
 				return_time,
+				rental_qty,
 				additional_information,
 				customization_data,
 				delivery_mode,
@@ -373,6 +390,29 @@ export const actions: Actions = {
 				if (maxDays > 0 && rentalDays(pickup_date, pickup_date_end) > maxDays) {
 					setError(form, '', `La location est limitée à ${maxDays} jour(s) maximum.`);
 					return fail(400, { form });
+				}
+				// Exemplaires disponibles sur toute la période (avec jours de battement)
+				{
+					const totalUnits = Math.max(1, Number((product as any).rental_units) || 1);
+					const qty = Math.floor(Number(rental_qty) || 1);
+					if (qty < 1 || qty > totalUnits) {
+						setError(form, '', `Vous pouvez louer au maximum ${totalUnits} exemplaire(s).`);
+						return fail(400, { form });
+					}
+					const { data: activeOrders } = await (locals.supabaseServiceRole as any)
+						.from('orders')
+						.select('pickup_date, pickup_date_end, customization_data')
+						.eq('product_id', product.id)
+						.not('pickup_date_end', 'is', null)
+						.in('status', RENTAL_ACTIVE_STATUSES);
+					const usage = rentalUsage(activeOrders || [], Number((product as any).rental_buffer_days) || 0);
+					const conflict = rentalConflict(usage, totalUnits, qty, startStr, endStr);
+					if (conflict) {
+						const left = Math.max(0, totalUnits - (usage[conflict] || 0));
+						const day = new Date(conflict + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+						setError(form, '', left > 0 ? `Il ne reste que ${left} exemplaire(s) disponible(s) le ${day}.` : `Cet article n'est plus disponible le ${day}. Choisissez d'autres dates.`);
+						return fail(400, { form });
+					}
 				}
 				const minDays = 0; // la durée minimale est remplacée par la durée maximale
 				if (minDays > 0 && pickup_date && pickup_date_end) {
@@ -477,7 +517,8 @@ export const actions: Actions = {
 			// Location : prix par jour × nombre de jours + infos (restitution, caution, solde en espèces)
 			const isRental = bookingType === 'reservation';
 			const days = isRental ? rentalDays(pickup_date, pickup_date_end) : 1;
-			let totalPrice = (product.base_price || 0) * days;
+			const rentQty = isRental ? Math.max(1, Math.floor(Number(rental_qty) || 1)) : 1;
+			let totalPrice = (product.base_price || 0) * days * rentQty;
 			Object.values(selectedOptions).forEach((val: any) => {
 				if (val?.price !== undefined) totalPrice += val.price || 0;
 			});
@@ -486,11 +527,14 @@ export const actions: Actions = {
 				selectedOptions['Mode de remise'] = { ...base, value: RENTAL_MODE_LABEL, fieldId: 'delivery_mode' };
 				selectedOptions[RENTAL_KEYS.duration] = {
 					...base,
-					value: `${days} jour${days > 1 ? 's' : ''} × ${euro(product.base_price || 0)}`,
+					value: `${rentQty > 1 ? rentQty + ' × ' : ''}${days} jour${days > 1 ? 's' : ''} × ${euro(product.base_price || 0)}`,
 					fieldId: 'rental_duration',
 					days,
 					unit_price: product.base_price || 0
 				};
+				if (rentQty > 1) {
+					selectedOptions[RENTAL_QTY_KEY] = { ...base, value: String(rentQty), fieldId: 'rental_qty', units: rentQty };
+				}
 				selectedOptions[RENTAL_KEYS.returnTime] = { ...base, value: String(return_time).slice(0, 5), fieldId: 'rental_return_time' };
 				const caution = Number((product as any).caution_amount) || 0;
 				if (caution > 0) {

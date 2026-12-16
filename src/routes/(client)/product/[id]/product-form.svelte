@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { hasDeposit, amountDueNow } from '$lib/utils/deposit';
-	import { rentalDays } from '$lib/utils/rental';
+	import { rentalDays, rentalBlockedDays, rentalConflict } from '$lib/utils/rental';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import * as Form from '$lib/components/ui/form';
@@ -58,6 +58,9 @@
 	export let unavailabilities: Array<{ start_date: string; end_date: string }>;
 	export let datesWithLimitReached: string[] = [];
 	export let reservedRanges: Array<{ start_date: string; end_date: string }> = [];
+	// Locations : exemplaires possédés + exemplaires occupés par jour
+	export let rentalUnits: number = 1;
+	export let rentalUsage: Record<string, number> = {};
 	export let customizations: {
 		button_color: string;
 		button_text_color: string;
@@ -129,8 +132,28 @@
 						? 'Indiquez votre numéro de téléphone.'
 						: '';
 
+	// Quantité louée (si plusieurs exemplaires)
+	$: maxRentQty = Math.max(1, Number(rentalUnits) || 1);
+	$: rentQty = isReservation ? Math.min(maxRentQty, Math.max(1, Number($formData.rental_qty) || 1)) : 1;
+	$: rentalRanges = isReservation
+		? rentalBlockedDays(rentalUsage || {}, maxRentQty, rentQty).map((d) => ({ start_date: d, end_date: d }))
+		: reservedRanges;
+	function setRentQty(n: number) {
+		const q = Math.min(maxRentQty, Math.max(1, n));
+		$formData.rental_qty = q;
+		dateRangeError = '';
+		// Si les dates choisies n'ont plus assez d'exemplaires : on les efface
+		if ($formData.pickup_date && $formData.pickup_date_end && rentalConflict(rentalUsage || {}, maxRentQty, q, $formData.pickup_date, $formData.pickup_date_end)) {
+			$formData.pickup_date = '';
+			$formData.pickup_date_end = '';
+			$formData.pickup_time = undefined;
+			$formData.return_time = undefined;
+			dateRangeError = `Il n'y a pas assez d'exemplaires sur ces dates pour ${q}. Choisissez d'autres dates.`;
+		}
+	}
+
 	$: totalPrice = (() => {
-		let total = (product.base_price || 0) * (isReservation ? rentalDayCount : 1);
+		let total = (product.base_price || 0) * (isReservation ? rentalDayCount * rentQty : 1);
 
 		// Ajouter les prix des options sélectionnées
 		customFields.forEach((field) => {
@@ -560,6 +583,16 @@
 			</h3>
 			{#if isReservation}
 				<div class="space-y-2">
+					{#if maxRentQty > 1}
+						<div class="space-y-2">
+							<p class="text-sm font-medium">Quantité</p>
+							<div class="flex items-center gap-3">
+								<button type="button" class="flex h-9 w-9 items-center justify-center rounded-lg border bg-white text-lg disabled:opacity-40" on:click={() => setRentQty(rentQty - 1)} disabled={rentQty <= 1 || isFormDisabled} aria-label="Moins">–</button>
+								<span class="min-w-[1.5rem] text-center text-base font-semibold">{rentQty}</span>
+								<button type="button" class="flex h-9 w-9 items-center justify-center rounded-lg border bg-white text-lg disabled:opacity-40" on:click={() => setRentQty(rentQty + 1)} disabled={rentQty >= maxRentQty || isFormDisabled} aria-label="Plus">+</button>
+							</div>
+						</div>
+					{/if}
 					<Form.Field {form} name="pickup_date">
 						<Form.Control let:attrs>
 							<Form.Label>Dates de location *</Form.Label>
@@ -579,7 +612,7 @@
 						{availabilities}
 						{unavailabilities}
 						{datesWithLimitReached}
-						{reservedRanges}
+						reservedRanges={rentalRanges}
 						minDaysNotice={product.min_days_notice}
 						minReservationDays={0}
 						maxReservationDays={maxRentalDays}
@@ -898,7 +931,7 @@
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Prix :</span>
 							<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>
-								{formatPrice(product.base_price)} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}
+								{formatPrice(product.base_price)}{rentQty > 1 ? ` × ${rentQty}` : ''} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}
 							</span>
 						</div>
 						<div class="flex items-center justify-between gap-2">

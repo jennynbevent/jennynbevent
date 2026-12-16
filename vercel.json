@@ -1,3 +1,6 @@
 {
-	"crons": [{ "path": "/api/cron/tracking", "schedule": "0 9 * * *" }]
+	"crons": [
+		{ "path": "/api/cron/tracking", "schedule": "0 9 * * *" },
+		{ "path": "/api/cron/return-reminders", "schedule": "0 8 * * *" }
+	]
 }

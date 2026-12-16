@@ -395,6 +395,7 @@ export function rentalRows(
 		{ label: 'Récupération', value: formatRentalMoment(pickupDate, pickupTime) },
 		{ label: 'Restitution', value: formatRentalMoment(pickupDateEnd || pickupDate, extras?.rental?.returnTime) },
 	];
+	if ((extras?.rental?.units || 1) > 1) rows.unshift({ label: 'Quantité', value: String(extras!.rental!.units) });
 	const days = extras?.rental?.days || rentalDays(pickupDate, pickupDateEnd);
 	rows.push({
 		label: 'Durée',

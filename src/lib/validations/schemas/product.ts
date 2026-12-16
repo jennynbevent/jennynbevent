@@ -70,6 +70,16 @@ export const productBaseSchema = z.object({
     ).default(null),
     // Disponibilité en boutique (sans cacher l'article)
     availability: z.enum(['available', 'soon', 'unavailable']).default('available'),
+    // Locations : exemplaires, jours de battement, rappel la veille du retour
+    rental_units: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 1 : typeof val === 'string' ? parseInt(val, 10) : val),
+        z.number().int('Nombre entier').min(1, 'Minimum 1').max(10000, 'Maximum 10000')
+    ).default(1),
+    rental_buffer_days: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 0 : typeof val === 'string' ? parseInt(val, 10) : val),
+        z.number().int('Nombre entier').min(0, 'Minimum 0').max(60, 'Maximum 60')
+    ).default(0),
+    return_reminder: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.boolean()).default(false),
     // Gestion de stock (articles en quantité limitée)
     track_stock: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.boolean()).default(false),
     stock_quantity: z.preprocess(
@@ -130,6 +140,9 @@ export const updateProductSchema = productBaseSchema.pick({
     ship_days: true,
     availability: true,
     track_stock: true,
+    rental_units: true,
+    rental_buffer_days: true,
+    return_reminder: true,
     stock_quantity: true,
     stock_alert: true
 });

@@ -89,6 +89,7 @@ function createBaseOrderSchema(fields: Array<{
         pickup_time: timeSlotSchema.optional(),
         pickup_date_end: futureDateSchema.optional(),
         return_time: optionalTimeSlotSchema,
+        rental_qty: z.preprocess((v) => (v === '' || v == null ? undefined : Number(v)), z.number().int().min(1).max(1000).optional()),
         customization_data: createDynamicCustomizationSchema(fields),
         additional_information: messageSchema.optional(),
         // inspiration_photos géré manuellement côté serveur, pas dans la validation

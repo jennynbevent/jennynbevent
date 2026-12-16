@@ -583,7 +583,7 @@
 						</div>
 						<div class="flex items-center justify-between gap-2">
 							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Prix :</span>
-							<span class="text-sm text-neutral-900 text-right whitespace-nowrap">{formatPrice(rental.unitPrice ?? data.product.base_price)} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}</span>
+							<span class="text-sm text-neutral-900 text-right whitespace-nowrap">{formatPrice(rental.unitPrice ?? data.product.base_price)}{rental.units > 1 ? ` × ${rental.units}` : ''} × {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}</span>
 						</div>
 						<div class="flex items-center justify-between gap-2">
 							<span class="text-sm font-semibold text-neutral-700" style="font-weight: 600;">Remise :</span>

@@ -32,6 +32,8 @@
 		reservedRanges,
 		customizations,
 		orderLimitStats,
+		rentalUnits,
+		rentalUsage,
 	} = $page.data);
 
 	// Gestion de la galerie d'images
@@ -366,6 +368,8 @@
 						{unavailabilities}
 						{datesWithLimitReached}
 						reservedRanges={reservedRanges ?? []}
+						rentalUnits={rentalUnits ?? 1}
+						rentalUsage={rentalUsage ?? {}}
 						{customizations}
 						{orderLimitStats}
 						onCancel={goBack}

@@ -102,6 +102,18 @@
 
 		const callback = (start: any, end: any) => {
 			const durationDays = 1 + end.clone().startOf('day').diff(start.clone().startOf('day'), 'days');
+			// La période ne doit pas traverser un jour déjà complet (locations)
+			{
+				const startStr = start.format('YYYY-MM-DD');
+				const endStr = end.format('YYYY-MM-DD');
+				const blocked = reservedRanges.find((r) => r.end_date >= startStr && r.start_date <= endStr);
+				if (blocked) {
+					if (inputEl) inputEl.value = '';
+					dispatch('startSelected', '');
+					dispatch('invalidRange', { message: "Certains jours de cette période ne sont plus disponibles. Choisissez d'autres dates." });
+					return;
+				}
+			}
 			if (maxReservationDays > 0 && durationDays > maxReservationDays) {
 				dispatch('invalidRange', { message: `La location est limitée à ${maxReservationDays} jour(s) maximum.` });
 				return;

@@ -8,7 +8,8 @@ export const RENTAL_KEYS = {
 	duration: 'Durée de location',
 	returnTime: 'Heure de restitution',
 	caution: 'Caution',
-	balance: 'Reste à régler au retrait'
+	balance: 'Reste à régler au retrait',
+	quantity: 'Quantité louée'
 } as const;
 
 export interface RentalInfo {
@@ -17,6 +18,7 @@ export interface RentalInfo {
 	durationLabel: string | null;
 	returnTime: string | null;
 	caution: number;
+	units: number;
 }
 
 function entry(data: unknown, key: string): any {
@@ -54,7 +56,8 @@ export function getRentalInfo(customizationData: unknown): RentalInfo | null {
 		unitPrice: dur && typeof dur === 'object' && dur.unit_price != null ? Number(dur.unit_price) : null,
 		durationLabel: text(dur),
 		returnTime: text(ret),
-		caution: cau && typeof cau === 'object' && cau.amount ? Number(cau.amount) : 0
+		caution: cau && typeof cau === 'object' && cau.amount ? Number(cau.amount) : 0,
+		units: rentalUnitsOf(customizationData)
 	};
 }
 
@@ -69,4 +72,71 @@ export function formatRentalMoment(date?: string | null, time?: string | null): 
 		timeZone: 'UTC'
 	});
 	return time ? `${d} à ${String(time).slice(0, 5)}` : d;
+}
+
+// ---------------------------------------------------------------------------
+// Stock des locations : plusieurs exemplaires + jours de battement
+// ---------------------------------------------------------------------------
+export const RENTAL_QTY_KEY = 'Quantité louée';
+export const RENTAL_ACTIVE_STATUSES = ['pending', 'quoted', 'confirmed', 'to_verify', 'ready', 'completed'];
+
+/** Nombre d'exemplaires loués par une commande (1 par défaut) */
+export function rentalUnitsOf(customizationData: unknown): number {
+	const e = entry(customizationData, RENTAL_QTY_KEY);
+	const n = e && typeof e === 'object' ? Number(e.units) : 0;
+	return n > 0 ? Math.floor(n) : 1;
+}
+
+function addDaysIso(iso: string, n: number): string {
+	const d = new Date(iso.slice(0, 10) + 'T12:00:00Z');
+	d.setUTCDate(d.getUTCDate() + n);
+	return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Exemplaires occupés par jour (AAAA-MM-JJ → nombre).
+ * Chaque location occupe ses jours + les jours de battement avant et après.
+ */
+export function rentalUsage(
+	orders: Array<{ pickup_date: string; pickup_date_end: string | null; customization_data?: unknown }>,
+	bufferDays: number,
+	fromIso?: string
+): Record<string, number> {
+	const usage: Record<string, number> = {};
+	const b = Math.max(0, Math.floor(bufferDays || 0));
+	for (const o of orders) {
+		if (!o.pickup_date) continue;
+		const start = String(o.pickup_date).slice(0, 10);
+		const end = String(o.pickup_date_end || o.pickup_date).slice(0, 10);
+		const units = rentalUnitsOf(o.customization_data);
+		let d = addDaysIso(start, -b);
+		const last = addDaysIso(end, b);
+		let guard = 0;
+		while (d <= last && guard++ < 400) {
+			if (!fromIso || d >= fromIso) usage[d] = (usage[d] || 0) + units;
+			d = addDaysIso(d, 1);
+		}
+	}
+	return usage;
+}
+
+/** Jours où il ne reste pas assez d'exemplaires pour `qty` */
+export function rentalBlockedDays(usage: Record<string, number>, totalUnits: number, qty: number): string[] {
+	const total = Math.max(1, Math.floor(totalUnits || 1));
+	return Object.entries(usage)
+		.filter(([, used]) => used + Math.max(1, qty) > total)
+		.map(([d]) => d)
+		.sort();
+}
+
+/** Premier jour de la période [start, end] sans assez d'exemplaires (ou null) */
+export function rentalConflict(usage: Record<string, number>, totalUnits: number, qty: number, start: string, end: string): string | null {
+	let d = start.slice(0, 10);
+	const last = (end || start).slice(0, 10);
+	let guard = 0;
+	while (d <= last && guard++ < 400) {
+		if ((usage[d] || 0) + Math.max(1, qty) > Math.max(1, totalUnits || 1)) return d;
+		d = addDaysIso(d, 1);
+	}
+	return null;
 }

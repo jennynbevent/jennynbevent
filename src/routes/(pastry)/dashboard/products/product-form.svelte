@@ -125,6 +125,9 @@
 		$formData.track_stock = !!initialData.track_stock;
 		$formData.stock_quantity = initialData.stock_quantity ?? 0;
 		$formData.stock_alert = initialData.stock_alert ?? 3;
+		$formData.rental_units = initialData.rental_units ?? 1;
+		$formData.rental_buffer_days = initialData.rental_buffer_days ?? 0;
+		$formData.return_reminder = !!initialData.return_reminder;
 		$formData.parcel_size = initialData.parcel_size || 'medium';
 		// Charger les images existantes
 		if (initialData.images && Array.isArray(initialData.images)) {
@@ -803,6 +806,29 @@
 						<Form.FieldErrors />
 						<Form.Description>En chèque ou en espèces, à remettre le jour du retrait. Laisse 0 s'il n'y a pas de caution.</Form.Description>
 					</Form.Field>
+					<Form.Field {form} name="rental_units">
+						<Form.Control let:attrs>
+							<Form.Label>Nombre d'exemplaires</Form.Label>
+							<Input {...attrs} bind:value={$formData.rental_units} type="number" min="1" step="1" placeholder="1" inputmode="numeric" />
+						</Form.Control>
+						<Form.FieldErrors />
+						<Form.Description>Combien tu en possèdes (ex. 10 cubes, 2 chevalets, 1 table). Plusieurs clients peuvent louer en même temps tant qu'il en reste. Laisse 1 si tu n'en as qu'un.</Form.Description>
+					</Form.Field>
+					<Form.Field {form} name="rental_buffer_days">
+						<Form.Control let:attrs>
+							<Form.Label>Jours de battement entre deux locations</Form.Label>
+							<Input {...attrs} bind:value={$formData.rental_buffer_days} type="number" min="0" step="1" placeholder="0" inputmode="numeric" />
+						</Form.Control>
+						<Form.FieldErrors />
+						<Form.Description>Temps pour récupérer et nettoyer le matériel avant le client suivant. 0 = aucun.</Form.Description>
+					</Form.Field>
+					<label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">
+						<input type="checkbox" bind:checked={$formData.return_reminder} class="mt-0.5 h-4 w-4" />
+						<span>
+							<span class="block text-sm font-medium">Envoyer un rappel au client la veille du retour</span>
+							<span class="block text-xs text-muted-foreground">« Merci de rapporter le matériel demain à 18:00 à Andrésy. » Envoyé automatiquement chaque matin.</span>
+						</span>
+					</label>
 				{/if}
 
 				<!-- Délai de préparation -->
