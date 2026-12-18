@@ -935,7 +935,7 @@ export class EmailService {
             from: `${d.shopName} <contact@jennynbevent.com>`,
             to,
             replyTo: 'contact@jennynbevent.com',
-            subject: `📦 Votre colis est en route – n° ${d.orderRef}`,
+            subject: `📦 ${d.remaining?.length || d.previousParcels ? 'Un colis de votre commande' : 'Votre colis'} est en route – n° ${d.orderRef}`,
             html: ParcelShippedEmail(d),
         });
         if (error) console.error('[EmailService] colis en route:', error);
@@ -960,7 +960,7 @@ export class EmailService {
     /** Panier : e-mail + notification pour toi */
     static async sendCartOwner(
         to: string | null,
-        d: CartEmailData & { customerEmail: string; customerPhone?: string | null; paidByCard: boolean; info?: string | null }
+        d: CartEmailData & { customerEmail: string; customerPhone?: string | null; paidByCard: boolean; info?: string | null; hasXlarge?: boolean }
     ) {
         await sendPushToAll({
             title: '🛍️ Nouvelle commande !',

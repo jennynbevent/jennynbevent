@@ -1116,7 +1116,8 @@ export const actions: Actions = {
         const freeOn = fd.get('freeOn') === 'on';
         const settings = readDeliverySettings({
             enabled: fd.get('enabled') === 'on',
-            prices: { small: fd.get('small'), medium: fd.get('medium'), large: fd.get('large') },
+            prices: { small: fd.get('small'), medium: fd.get('medium'), large: fd.get('large'), xlarge: fd.get('xlarge') },
+            freeXlarge: fd.get('freeXlarge') === 'on',
             freeFrom: freeOn ? fd.get('freeFrom') : null,
             pointRetrait: fd.get('pointRetrait') === 'on',
             prepDays: fd.get('prepDays'),

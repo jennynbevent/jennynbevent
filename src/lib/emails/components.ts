@@ -355,10 +355,10 @@ export function EmailDeliveryNotice(
 	}
 	if (mode === 'relais') {
 		return EmailNotice(
-			'Livraison Colissimo',
+			'Livraison',
 			stage === 'ready'
-				? 'Votre colis est en route avec La Poste (Colissimo). Vous pouvez le suivre avec le numéro reçu par e-mail.'
-				: 'Votre commande sera envoyée par La Poste (Colissimo). Vous recevrez le numéro de suivi par e-mail dès l’envoi.',
+				? 'Votre colis est en route. Vous pouvez le suivre avec le numéro reçu par e-mail.'
+				: 'Votre commande vous sera envoyée par colis. Vous recevrez le numéro de suivi par e-mail dès l’envoi.',
 			shopColor
 		);
 	}

@@ -21,6 +21,7 @@
 		Package,
 		CheckSquare,
 	} from 'lucide-svelte';
+	import { groupByCart, cartSummary } from '$lib/cart/group';
 
 	// Types
 	interface Order {
@@ -62,6 +63,23 @@
 				: (orders || []).filter(
 						(order: Order) => order.status === selectedStatus,
 					);
+
+	// Un panier = une seule carte (chaque article garde son statut)
+	$: listToShow = groupByCart(filteredOrders as any[]).map((g) =>
+		g.isCart ? { ...g.first, __items: g.items, __sum: cartSummary(g.items) } : g.first,
+	);
+	$: cartGroupsAll = groupByCart((orders || []) as any[]);
+	$: counts = (() => {
+		const c: Record<string, number> = { all: cartGroupsAll.length };
+		for (const st of ['to_verify', 'confirmed', 'ready', 'completed']) c[st] = cartGroupsAll.filter((g) => g.items.some((i: any) => i.status === st)).length;
+		return c;
+	})();
+	function cartStatusText(o: any): string {
+		const sum = o.__sum;
+		const relais = o.__items.some((i: any) => i.is_relais);
+		if (relais && sum.shipped > 0 && sum.shipped < sum.count && (sum.status === 'confirmed' || sum.status === 'ready')) return `Expédiée ${sum.shipped}/${sum.count}`;
+		return relais && sum.status === 'ready' ? 'Expédiée' : getStatusText(sum.status);
+	}
 
 	// Fonction pour formater le prix
 	function formatPrice(price: number | null): string {
@@ -333,7 +351,7 @@
 					on:click={() => (selectedStatus = null)}
 					class="whitespace-nowrap"
 				>
-					Tout ({statusCounts.all})
+					Tout ({counts.all})
 				</Button>
 
 				<Button
@@ -342,7 +360,7 @@
 					on:click={() => (selectedStatus = 'to_verify')}
 					class="whitespace-nowrap"
 				>
-					Paiement à confirmer ({statusCounts.to_verify || 0})
+					Paiement à confirmer ({counts.to_verify || 0})
 				</Button>
 
 				<Button
@@ -351,7 +369,7 @@
 					on:click={() => (selectedStatus = 'confirmed')}
 					class="whitespace-nowrap"
 				>
-					En cours ({statusCounts.confirmed})
+					En cours ({counts.confirmed})
 				</Button>
 
 				<Button
@@ -360,7 +378,7 @@
 					on:click={() => (selectedStatus = 'ready')}
 					class="whitespace-nowrap"
 				>
-					Prêtes / Expédiées ({statusCounts.ready})
+					Prêtes / Expédiées ({counts.ready})
 				</Button>
 
 				<Button
@@ -369,7 +387,7 @@
 					on:click={() => (selectedStatus = 'completed')}
 					class="whitespace-nowrap"
 				>
-					Terminées ({statusCounts.completed})
+					Terminées ({counts.completed})
 				</Button>
 
 				<!-- Bouton "Non finalisée" à la fin avec style discret -->
@@ -389,7 +407,7 @@
 	<!-- Liste des commandes groupées par date -->
 	<div class="space-y-8">
 		{#if filteredOrders && filteredOrders.length > 0}
-			{#each Object.entries(groupOrdersByDate(filteredOrders)) as [dateGroup, ordersInGroup]}
+			{#each Object.entries(groupOrdersByDate(listToShow)) as [dateGroup, ordersInGroup]}
 				<div class="space-y-4">
 					<!-- En-tête du groupe de date -->
 					<div class="flex items-center gap-2">
@@ -404,6 +422,41 @@
 					<!-- Commandes du groupe -->
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 						{#each ordersInGroup as order}
+							{#if order.__items}
+								<Card class="border-l-4 border-l-[#BC90A5] transition-shadow hover:shadow-md">
+									<div class="cursor-pointer" on:click={() => viewOrder(order.id)} on:keydown={(e) => e.key === 'Enter' && viewOrder(order.id)} role="button" tabindex="0">
+										<CardHeader class="pb-3">
+											<div class="flex items-start justify-between gap-2">
+												<div class="min-w-0 flex-1">
+													<span class="rounded-md bg-[#F3E6EA] px-2 py-0.5 text-sm font-semibold text-[#7A4F60]">🛍️ Panier · {order.__sum.count} articles</span>
+													<CardDescription class="mt-2">
+														<span class="flex items-center gap-2 text-sm"><User class="h-3 w-3" />{order.customer_name}</span>
+													</CardDescription>
+												</div>
+												<div class="flex flex-col items-end gap-2">
+													<div class={`${getStatusColor(order.__sum.shipped > 0 && order.__sum.status === 'confirmed' ? 'ready' : order.__sum.status)} inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium`}>
+														<svelte:component this={getStatusIcon(order.__sum.status)} class="mr-1 h-3 w-3" />
+														<span>{cartStatusText(order)}</span>
+													</div>
+													{#if order.__items.some((i) => i.is_relais)}<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">📦 Livraison</span>{/if}
+													<span class="text-sm font-semibold text-green-600">{formatPrice(order.__sum.total)}</span>
+												</div>
+											</div>
+										</CardHeader>
+										<CardContent class="space-y-1.5">
+											{#each order.__items as it (it.id)}
+												<a href="/dashboard/orders/{it.id}" on:click|stopPropagation class="flex items-center justify-between gap-2 rounded-lg bg-[#FCF9FA] px-2.5 py-1.5 text-sm hover:bg-[#FBF6F8]">
+													<span class="min-w-0 truncate">{getProductName(it)}</span>
+													<span class={`${getStatusColor(it.status)} shrink-0 rounded-full px-2 py-0.5 text-[11px]`}>{it.is_relais && it.status === 'ready' ? 'Expédiée' : it.is_relais && it.status === 'confirmed' ? 'À expédier' : getStatusText(it.status)}</span>
+												</a>
+											{/each}
+											<div class="flex items-center gap-2 pt-1 text-sm text-muted-foreground">
+												<Clock class="h-3 w-3" /><span>Créée le {formatDate(order.created_at)}</span>
+											</div>
+										</CardContent>
+									</div>
+								</Card>
+							{:else}
 							<Card class="transition-shadow hover:shadow-md {order.cart_ref && (order.cart_size || 1) > 1 ? 'border-l-4 border-l-[#BC90A5]' : ''}">
 								<div
 									class="cursor-pointer"
@@ -450,7 +503,7 @@
 													>
 												</div>
 												{#if order.is_relais}
-													<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">📦 Colissimo</span>
+													<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">📦 Livraison</span>
 												{/if}
 												{#if order.total_amount}
 													<span class="text-sm font-medium text-green-600">
@@ -502,6 +555,7 @@
 									</CardContent>
 								</div>
 							</Card>
+							{/if}
 						{/each}
 					</div>
 				</div>

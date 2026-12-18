@@ -1,3 +1,4 @@
+import { groupByCart, cartSummary } from '$lib/cart/group';
 import { redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
 
@@ -101,16 +102,16 @@ export const load = async ({ locals, parent }) => {
 
     const { data: latestOrders, error: latestOrdersError } = await (locals.supabase as any)
         .from('orders')
-        .select('id, created_at, total_amount, shipping_fee, status, customer_name, customer_email, product_name, customization_data, pickup_date_end')
+        .select('id, created_at, total_amount, shipping_fee, status, customer_name, customer_email, product_name, customization_data, pickup_date_end, cart_ref')
         .eq('shop_id', shop.id)
         .order('created_at', { ascending: false })
-        .limit(5);
+        .limit(40);
 
     if (latestOrdersError) {
         console.error('Error fetching latest orders:', latestOrdersError);
     }
 
-    const recentOrders = (latestOrders || metrics?.recent_orders || []).map((o: any) => {
+    const recentRows = (latestOrders || metrics?.recent_orders || []).map((o: any) => {
         const mode = o?.customization_data?.['Mode de remise'];
         const modeLabel = typeof mode === 'string' ? mode : mode?.value ?? mode?.label ?? null;
         // Mode de remise réellement choisi par le client (avant : tout ce qui n'était pas « e-mail » s'affichait « Retrait (78) »)
@@ -136,8 +137,25 @@ export const load = async ({ locals, parent }) => {
             customer_email: o.customer_email,
             product_name: o.product_name,
             delivery,
+            cart_ref: o.cart_ref || null,
         };
     });
+    // Un panier = une seule ligne (5 dernières commandes)
+    const recentOrders = groupByCart(recentRows as any[])
+        .slice(0, 5)
+        .map((g) => {
+            if (!g.isCart) return { ...g.first, items: null };
+            const sum = cartSummary(g.items);
+            return {
+                ...g.first,
+                product_name: `Panier · ${sum.count} articles`,
+                total_amount: sum.total,
+                status: sum.status,
+                shipped: sum.shipped,
+                delivery: (g.items as any[]).find((i) => i.delivery === 'Livraison' || i.delivery === 'Point relais')?.delivery || (g.first as any).delivery,
+                items: g.items.map((i: any) => ({ id: i.id, name: i.product_name, status: i.status, delivery: i.delivery })),
+            };
+        });
 
     const currentPlan = null;
     const plans: Array<{ id: string; name: string; price: number; currency: string; stripePriceId?: string; features: string[]; limitations: string[]; popular: boolean; isFree: boolean }> = [];

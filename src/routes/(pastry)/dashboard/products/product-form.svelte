@@ -763,13 +763,16 @@
 								<label class="flex cursor-pointer items-start gap-3 rounded-md border border-gray-300 px-3 py-2.5 transition-colors hover:bg-gray-50 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
 									<input type="radio" name="parcel_size" value={size.id} bind:group={$formData.parcel_size} class="mt-1 h-4 w-4" />
 									<span>
-										<span class="block text-sm font-medium">{size.label}</span>
+										<span class="block text-sm font-medium">{size.label}
+											{#if size.id === 'xlarge'}<span class="ml-1 rounded bg-[#1d3e8a] px-1.5 py-0.5 text-[10.5px] font-bold text-white">Chronopost</span>
+											{:else if size.id === 'small' || size.id === 'medium' || size.id === 'large'}<span class="ml-1 rounded bg-[#ffcc00] px-1.5 py-0.5 text-[10.5px] font-bold text-neutral-800">La Poste</span>{/if}
+										</span>
 										<span class="block text-xs text-muted-foreground">{size.hint}</span>
 									</span>
 								</label>
 							{/each}
 						</div>
-						<p class="text-xs text-muted-foreground">Si le panier contient plusieurs articles, c'est la plus grande taille qui compte. « Retrait uniquement » retire l'envoi par La Poste pour tout le panier. « Fichier par e-mail » : rien à expédier, le client reçoit un fichier sous 48 h.</p>
+						<p class="text-xs text-muted-foreground">Si le panier contient plusieurs articles, c'est la plus grande taille qui compte (un seul prix de livraison). Le transporteur se choisit tout seul : très grand colis = Chronopost, sinon La Poste. « Retrait uniquement » retire la livraison pour tout le panier. « Fichier par e-mail » : rien à expédier, le client reçoit un fichier sous 48 h.</p>
 					</div>
 				{/if}
 
@@ -857,7 +860,7 @@
 
 				{#if $formData.booking_type !== 'reservation' && $formData.parcel_size !== 'email' && $formData.parcel_size !== 'pickup_only'}
 					<div class="space-y-1">
-						<label for="ship_days" class="text-sm font-medium">Délai d'envoi Colissimo (jours)</label>
+						<label for="ship_days" class="text-sm font-medium">Délai d'envoi (jours)</label>
 						<Input
 							id="ship_days"
 							type="number"
@@ -871,7 +874,7 @@
 							}}
 						/>
 						<p class="text-sm text-muted-foreground">
-							Pour la livraison Colissimo : le nombre de jours pour préparer et poster cet article. Il est affiché au client dans le panier.
+							Pour la livraison : le nombre de jours pour préparer et poster cet article. Il est affiché au client dans le panier.
 							Vide = même délai que le délai de commande minimum.
 						</p>
 					</div>

@@ -49,10 +49,10 @@
 			],
 		},
 		{
-			title: '📦 Colissimo',
+			title: '📦 Livraison (La Poste / Chronopost)',
 			rows: [
 				['Commande payée', 'Toi : notification + e-mail · Client : e-mail avec son adresse de livraison'],
-				['Colis envoyé', 'Client : e-mail « Votre colis est en route » + lien de suivi La Poste'],
+				['Colis envoyé', 'Client : un e-mail « Votre colis est en route » par colis, avec le lien de suivi La Poste ou Chronopost'],
 				['Colis au point retrait', 'Client : e-mail « Votre colis vous attend » (+ SMS La Poste) · Toi : notification'],
 				['Colis livré', 'Toi : notification « Colis livré ! » · la commande passe en Terminée'],
 			],
@@ -60,11 +60,12 @@
 	];
 
 	const ship = [
-		['Ouvre la commande', 'Le bloc « Expédition Colissimo » affiche le nom, le téléphone et l’adresse (ou le point retrait) du client, avec un bouton Copier pour chaque info, et la taille du colis.'],
+		['Ouvre la commande', 'Le bloc « Expédition » affiche le nom, le téléphone et l’adresse (ou le point retrait) du client, avec un bouton Copier pour chaque info, et la taille du colis.'],
 		['Crée l’étiquette sur La Poste Pro Expéditions', 'Nouvelle expédition : colle les infos du client, choisis le format (Petit, Moyen ou Grand) et le mode (domicile ou point retrait), puis paie l’étiquette.'],
 		['Imprime et colle l’étiquette', 'Emballe bien le colis et colle l’étiquette bien à plat. Pas d’imprimante ? Le bureau de poste peut l’imprimer avec le code reçu.'],
 		['Dépose le colis à La Poste', 'Au bureau de poste (obligatoire pour les grands colis hors format) ; les petits colis peuvent aussi aller dans ta boîte aux lettres ou un relais Pickup.'],
-		['Colle le n° de suivi', 'Dans la commande, colle le numéro de suivi Colissimo et clique sur « Colis envoyé ». Le client reçoit le suivi par e-mail, et le site suit le colis tout seul.'],
+		['Très grand colis ?', 'Si la commande indique « Très grand colis → Chronopost », crée cette étiquette sur ton espace Chronopost au lieu de La Poste.'],
+		['Colle le n° de suivi', 'Dans le bloc « Expédition », coche les articles qui sont dans le colis, choisis le transporteur, colle le numéro et clique sur « Colis envoyé ». Plusieurs colis ? Recommence avec les autres articles : un numéro par colis.'],
 	];
 </script>
 

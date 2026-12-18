@@ -118,6 +118,15 @@
 		{ id: 'yearly', label: 'Année' },
 	];
 
+	// Libellé du statut (livraison : « Expédiée », panier : « Expédiée 2/3 »)
+	function rowStatus(o: any): string {
+		const shipping = o.delivery === 'Livraison' || o.delivery === 'Point relais';
+		if (o.items && o.shipped > 0 && o.shipped < o.items.length && (o.status === 'confirmed' || o.status === 'ready')) return `Expédiée ${o.shipped}/${o.items.length}`;
+		if (o.status === 'ready' && shipping) return 'Expédiée';
+		return getOrderStatus(o.status).label;
+	}
+	let openCarts: Record<string, boolean> = {};
+
 	// Couleur de la pastille de statut
 	function statusClass(status: string): string {
 		switch (status) {
@@ -326,26 +335,45 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each metrics.recentOrders as order}
+					{#each metrics.recentOrders as order (order.id)}
 						<tr
 							class="cursor-pointer border-t border-[#F1E6E9] transition-colors hover:bg-[#FBF6F7]"
 							on:click={() => goto(`/dashboard/orders/${order.id}`)}
 						>
 							<td class="truncate px-4 py-3">
-								<div class="truncate">{order.product_name || 'Demande personnalisée'}</div>
-								<div class="text-xs text-[#9A8A90]">{formatDate(order.created_at)}</div>
+								{#if order.items}
+									<button type="button" class="inline-flex items-center gap-1.5" on:click|stopPropagation={() => (openCarts[order.id] = !openCarts[order.id])} aria-label="Voir les articles du panier">
+										<span class="w-3 text-xs text-[#7A4F60]">{openCarts[order.id] ? '▾' : '▸'}</span>
+										<span class="rounded-md bg-[#F3E6EA] px-2 py-0.5 text-xs font-semibold text-[#7A4F60]">🛍️ {order.product_name}</span>
+									</button>
+									<div class="pl-[18px] text-xs text-[#9A8A90]">{formatDate(order.created_at)}</div>
+								{:else}
+									<div class="truncate">{order.product_name || 'Demande personnalisée'}</div>
+									<div class="text-xs text-[#9A8A90]">{formatDate(order.created_at)}</div>
+								{/if}
 							</td>
 							<td class="truncate px-4 py-3">{order.customer_name || order.customer_email}</td>
 							<td class="px-4 py-3 text-[#7A6A70]">{order.delivery || '—'}</td>
 							<td class="px-4 py-3">
 								<span class="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs {statusClass(order.status)}">
-									{getOrderStatus(order.status).label}
+									{rowStatus(order)}
 								</span>
 							</td>
-							<td class="px-4 py-3 text-right">
+							<td class="px-4 py-3 text-right {order.items ? 'font-semibold' : ''}">
 								{(order.total_amount || 0) > 0 ? formatPrice(order.total_amount) : '—'}
 							</td>
 						</tr>
+						{#if order.items && openCarts[order.id]}
+							{#each order.items as it (it.id)}
+								<tr class="cursor-pointer border-t border-[#F6EEF0] bg-[#FCF9FA] text-[13px] hover:bg-[#FBF6F7]" on:click={() => goto(`/dashboard/orders/${it.id}`)}>
+									<td class="truncate py-2 pl-10 pr-4">{it.name}</td>
+									<td></td>
+									<td class="px-4 py-2 text-[#9A8A90]">{it.delivery || ''}</td>
+									<td class="px-4 py-2"><span class="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs {statusClass(it.status)}">{rowStatus(it)}</span></td>
+									<td></td>
+								</tr>
+							{/each}
+						{/if}
 					{/each}
 				</tbody>
 			</table>
@@ -357,12 +385,13 @@
 						class="flex items-center gap-3 border-t border-[#F1E6E9] px-4 py-3"
 					>
 						<div class="min-w-0 flex-1">
-							<div class="truncate text-sm font-medium">{order.product_name || 'Demande personnalisée'}</div>
+							<div class="truncate text-sm font-medium">{#if order.items}<span class="rounded-md bg-[#F3E6EA] px-1.5 py-0.5 text-xs font-semibold text-[#7A4F60]">🛍️ {order.product_name}</span>{:else}{order.product_name || 'Demande personnalisée'}{/if}</div>
+							{#if order.items}<div class="mt-0.5 truncate text-xs text-[#9A8A90]">{order.items.map((i) => i.name).join(' · ')}</div>{/if}
 							<div class="truncate text-xs text-[#7A6A70]">
 								{order.customer_name || order.customer_email}{order.delivery ? ` · ${order.delivery}` : ''}
 							</div>
 							<span class="mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] {statusClass(order.status)}">
-								{getOrderStatus(order.status).label}
+								{rowStatus(order)}
 							</span>
 						</div>
 						<div class="text-right text-sm">

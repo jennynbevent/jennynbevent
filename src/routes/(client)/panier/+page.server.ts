@@ -195,6 +195,8 @@ export const actions: Actions = {
 			if (!/\d{6,}/.test(phone.replace(/\D/g, ''))) return fail(400, { error: 'Merci d’indiquer un numéro de téléphone pour la livraison.' });
 			if (relay.kind === 'home') relay.name = name;
 			parcel = size;
+			// Taille de chaque article (pour le transporteur de chaque colis)
+			for (const l of printLines) l.parcel_size = sizes[l.product_id] || 'medium';
 			fee = shippingFee(settings, size, itemsTotal);
 			// Un seul colis : c'est le délai d'envoi le plus long du panier qui compte
 			const notice = Math.max(0, ...printLines.map((l) => shipDays[l.product_id] ?? (l.min_days_notice || 0)));

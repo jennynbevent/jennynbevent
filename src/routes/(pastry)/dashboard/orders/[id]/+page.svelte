@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	let deleteOrderError = '';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import QuoteForm from './quote-form.svelte';
 	import RejectForm from './reject-form.svelte';
@@ -62,8 +62,31 @@
 		trackingCheckedAt?: string | null;
 		arrivedAt?: string | null;
 		autoTracking?: boolean;
+		carrier?: string;
+		lines?: Array<{ id: string; name: string; status: string; size: string; sizeLabel: string; carrier: string; tracking: string | null; trackingUrl: string | null; shippedAt: string | null }>;
 	} | null;
 	let refreshing = false;
+	// Expédition article par article (1 ou plusieurs colis, La Poste ou Chronopost)
+	$: shipLines = shipping?.lines || [];
+	$: pendingLines = shipLines.filter((l) => l.status === 'confirmed');
+	let checked: Record<string, boolean> = {};
+	$: for (const l of pendingLines) if (checked[l.id] === undefined) checked[l.id] = true;
+	$: checkedIds = pendingLines.filter((l) => checked[l.id]).map((l) => l.id);
+	let shipCarrier: 'laposte' | 'chronopost' = 'laposte';
+	let carrierTouched = false;
+	$: if (!carrierTouched) shipCarrier = pendingLines.some((l) => checked[l.id] && l.carrier === 'chronopost') ? 'chronopost' : 'laposte';
+	$: parcels = (() => {
+		const out: Array<{ tracking: string; carrier: string; url: string | null; names: string[]; shippedAt: string | null }> = [];
+		for (const l of shipLines) {
+			if (!l.tracking) continue;
+			const p = out.find((x) => x.tracking === l.tracking);
+			if (p) p.names.push(l.name);
+			else out.push({ tracking: l.tracking, carrier: l.carrier, url: l.trackingUrl, names: [l.name], shippedAt: l.shippedAt });
+		}
+		return out;
+	})();
+	const carrierName = (c: string) => (c === 'chronopost' ? 'Chronopost' : 'La Poste');
+	const fmtDay = (d: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' }) : '');
 	let refreshError = '';
 	$: isPoint = shipping?.relay?.kind === 'point';
 	$: trackingSteps = [
@@ -95,7 +118,7 @@
 			copied = '';
 		}
 	}
-	const modeLabel = (m: string) => (m === 'email' ? '✉️ Par e-mail' : m === 'relais' ? '📦 Colissimo' : '📍 Retrait');
+	const modeLabel = (m: string) => (m === 'email' ? '✉️ Par e-mail' : m === 'relais' ? '📦 Livraison' : '📍 Retrait');
 
 	// État du formulaire pour les actions
 	// Fichier PDF à imprimer joint à l'e-mail « commande prête »
@@ -515,11 +538,11 @@
 		{@const r = shipping.relay}
 		<div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<p class="font-semibold text-amber-900">📦 Expédition Colissimo · {r.kind === 'point' ? 'point retrait La Poste' : 'à domicile'}</p>
+				<p class="font-semibold text-amber-900">📦 Expédition · {r.kind === 'point' ? 'point retrait La Poste' : 'à domicile'}</p>
 				<span class="rounded-full bg-white px-3 py-1 text-xs font-medium text-amber-900">{shipping.parcel} · livraison payée {shipping.fee > 0 ? formatPrice(shipping.fee) : 'offerte'}</span>
 			</div>
-			{#if shipping.items.length > 1}
-				<p class="mt-1 text-sm text-amber-900/80">Un seul colis pour : {shipping.items.join(', ')}</p>
+			{#if shipLines.some((l) => l.size === 'xlarge')}
+				<p class="mt-1 text-sm font-semibold text-[#1d3e8a]">⚠️ Contient un très grand colis → Chronopost</p>
 			{/if}
 			<div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
 				{#each [['Destinataire', order.customer_name], ['Téléphone', order.customer_phone || '—'], ['E-mail', order.customer_email], ...(r.kind === 'point' || r.id ? [['Point retrait', r.name]] : []), ['Adresse', r.address], ...(r.address2 ? [['Complément', r.address2]] : []), ['Code postal', r.zip], ['Ville', r.city]] as [label, value]}
@@ -531,12 +554,103 @@
 					</div>
 				{/each}
 			</div>
-			{#if shipping.tracking}
+			{#if shipLines.length}
+				<div class="mt-3 overflow-x-auto rounded-lg border border-amber-100 bg-white">
+					<table class="w-full text-sm">
+						<thead class="bg-[#faf5f7] text-left text-xs text-muted-foreground">
+							<tr><th class="w-8 px-3 py-2"></th><th class="px-3 py-2 font-normal">Article</th><th class="px-3 py-2 font-normal">Transporteur</th><th class="px-3 py-2 font-normal">N° de suivi</th><th class="px-3 py-2 font-normal">Statut</th></tr>
+						</thead>
+						<tbody>
+							{#each shipLines as l (l.id)}
+								<tr class="border-t {l.status === 'confirmed' && checked[l.id] ? 'bg-[#FBF6F8]' : ''}">
+									<td class="px-3 py-2.5">{#if l.status === 'confirmed'}<input type="checkbox" bind:checked={checked[l.id]} class="h-4 w-4 accent-[#7A4F60]" aria-label="Envoyer {l.name}" />{/if}</td>
+									<td class="px-3 py-2.5">
+										{#if l.id === order.id}<b>{l.name}</b>{:else}<a href="/dashboard/orders/{l.id}" class="hover:underline">{l.name}</a>{/if}
+										<span class="block text-xs {l.size === 'xlarge' ? 'font-semibold text-[#1d3e8a]' : 'text-muted-foreground'}">{l.sizeLabel}{l.size === 'xlarge' ? ' → Chronopost' : ''}</span>
+									</td>
+									<td class="px-3 py-2.5">{l.tracking ? carrierName(l.carrier) : `${carrierName(l.carrier)} (conseillé)`}</td>
+									<td class="px-3 py-2.5">{#if l.tracking}<b>{l.tracking}</b> <span class="text-xs text-muted-foreground">· le {fmtDay(l.shippedAt)}</span>{:else}<span class="text-muted-foreground">—</span>{/if}</td>
+									<td class="px-3 py-2.5"><span class="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs {l.status === 'confirmed' ? 'bg-amber-100 text-amber-900' : l.status === 'ready' || l.status === 'completed' ? 'bg-violet-100 text-violet-800' : 'bg-neutral-100 text-neutral-700'}">{l.status === 'confirmed' ? 'À expédier' : getStatusText(l.status, true)}</span></td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+
+				{#if pendingLines.length}
+					<form
+						method="POST"
+						action="?/markShipped"
+						class="mt-3 rounded-lg bg-white p-3"
+						use:enhance={() => {
+							shipSubmitting = true;
+							shipError = '';
+							return async ({ result }) => {
+								shipSubmitting = false;
+								if (result.type === 'success') {
+									const d = result.data || {};
+									trackingInput = '';
+									carrierTouched = false;
+									checked = {};
+									if (d.emailError) shipError = String(d.emailError);
+									if (Number(d.remaining) > 0 || d.emailError) await invalidateAll();
+									else goto('/dashboard/orders');
+								} else if (result.type === 'failure') {
+									shipError = String(result.data?.error || 'Une erreur est survenue. Réessayez.');
+								} else if (result.type === 'error') {
+									shipError = 'Une erreur est survenue. Réessayez.';
+								}
+							};
+						}}
+					>
+						<input type="hidden" name="shopId" value={shop.id} />
+						{#each checkedIds as id}<input type="hidden" name="ids" value={id} />{/each}
+						<p class="mb-2 text-sm font-medium">Colis déposé : coche les articles qui sont dans ce colis</p>
+						<div class="flex flex-wrap items-end gap-2">
+							<label class="block">
+								<span class="mb-1 block text-xs text-muted-foreground">Transporteur</span>
+								<select name="carrier" bind:value={shipCarrier} on:change={() => (carrierTouched = true)} class="h-10 rounded-md border px-2 text-sm">
+									<option value="laposte">La Poste</option>
+									<option value="chronopost">Chronopost</option>
+								</select>
+							</label>
+							<label class="block min-w-[200px] flex-1">
+								<span class="mb-1 block text-xs text-muted-foreground">N° de suivi</span>
+								<Input name="tracking" bind:value={trackingInput} placeholder={shipCarrier === 'chronopost' ? 'ex. XY123456789FR' : 'ex. 6A12345678901'} autocomplete="off" />
+							</label>
+							<Button type="submit" class="h-10 gap-2" disabled={shipSubmitting || trackingInput.trim().length < 6 || checkedIds.length === 0}>
+								<Package class="h-4 w-4" />
+								{shipSubmitting ? 'Envoi en cours…' : `Colis envoyé (${checkedIds.length} article${checkedIds.length > 1 ? 's' : ''})`}
+							</Button>
+						</div>
+						<p class="mt-2 text-xs text-muted-foreground">
+							Le client reçoit un e-mail avec le lien de suivi {shipCarrier === 'chronopost' ? 'Chronopost' : 'La Poste'} et la liste des articles du colis.{pendingLines.length > 1 ? ' Tu peux tout cocher (un seul colis) ou faire plusieurs colis, un numéro chacun.' : ''}
+						</p>
+						{#if shipError}<p class="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700">{shipError}</p>{/if}
+					</form>
+				{:else if shipError}
+					<p class="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700">{shipError}</p>
+				{/if}
+
+				{#if parcels.length > 1 || (parcels.length && pendingLines.length)}
+					<div class="mt-3 space-y-2">
+						<p class="text-sm font-semibold text-amber-900">📦 {parcels.length} colis envoyé{parcels.length > 1 ? 's' : ''}</p>
+						{#each parcels as p, i}
+							<div class="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-white px-3 py-2 text-sm">
+								<span><b>Colis {i + 1} · {carrierName(p.carrier)}</b> — {p.tracking}<br /><span class="text-xs text-muted-foreground">{p.names.join(', ')}{p.shippedAt ? ` · envoyé le ${fmtDay(p.shippedAt)}` : ''}</span></span>
+								{#if p.url}<a href={p.url} target="_blank" rel="noopener" class="text-xs underline">Voir sur {p.carrier === 'chronopost' ? 'chronopost.fr' : 'laposte.fr'}</a>{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			{/if}
+
+			{#if shipping.tracking && parcels.length <= 1 && !pendingLines.length}
 				{@const stepIdx = trackingStepIndex(shipping)}
 				<div class="mt-3 rounded-lg bg-white p-3">
 					<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-						<span>Suivi <b>{shipping.tracking}</b>{shipping.shippedAt ? ` · envoyé le ${new Date(shipping.shippedAt).toLocaleDateString('fr-FR')}` : ''}</span>
-						{#if shipping.trackingUrl}<a href={shipping.trackingUrl} target="_blank" rel="noopener" class="text-xs underline">Voir sur laposte.fr</a>{/if}
+						<span>Suivi {shipping.carrier || 'La Poste'} <b>{shipping.tracking}</b>{shipping.shippedAt ? ` · envoyé le ${new Date(shipping.shippedAt).toLocaleDateString('fr-FR')}` : ''}</span>
+						{#if shipping.trackingUrl}<a href={shipping.trackingUrl} target="_blank" rel="noopener" class="text-xs underline">Voir sur {shipping.carrier === 'Chronopost' ? 'chronopost.fr' : 'laposte.fr'}</a>{/if}
 					</div>
 					<ol class="mt-3 grid grid-cols-4 gap-1">
 						{#each trackingSteps as st, i}
@@ -578,8 +692,8 @@
 						<p class="mt-2 text-xs text-muted-foreground">Suivi automatique pas encore branché (clé La Poste à ajouter) : passe la commande en « Terminée » quand le client a reçu son colis.</p>
 					{/if}
 				</div>
-			{:else}
-				<p class="mt-3 text-xs text-amber-900/80">Crée l'étiquette sur La Poste Pro Expéditions avec ces infos (format : {shipping.parcel.replace(' colis', '')}{r.kind === 'point' ? ', livraison en point retrait' : ', livraison à domicile'}), dépose le colis à La Poste, puis colle le n° de suivi en bas de la page (« Colis envoyé »). Aide détaillée : Ma boutique → Aide.</p>
+			{:else if pendingLines.length}
+				<p class="mt-3 text-xs text-amber-900/80">Crée l'étiquette avec ces infos (La Poste Pro Expéditions, ou Chronopost pour un très grand colis), dépose le colis, puis indique le n° de suivi dans le cadre « Colis déposé ». Aide détaillée : Ma boutique → Aide.</p>
 			{/if}
 		</div>
 	{/if}
@@ -1248,44 +1362,7 @@
 							{/if}
 						</div>
 					{:else if order.status === 'confirmed' && shipping}
-						<!-- Colissimo : colis déposé -->
-						<form
-							method="POST"
-							action="?/markShipped"
-							class="space-y-3"
-							use:enhance={() => {
-								shipSubmitting = true;
-								shipError = '';
-								return async ({ result }) => {
-									shipSubmitting = false;
-									if (result.type === 'success') {
-										if (result.data?.emailError) {
-											shipError = String(result.data.emailError);
-											return;
-										}
-										goto('/dashboard/orders');
-									} else if (result.type === 'failure') {
-										shipError = String(result.data?.error || 'Une erreur est survenue. Réessayez.');
-									} else if (result.type === 'error') {
-										shipError = 'Une erreur est survenue. Réessayez.';
-									}
-								};
-							}}
-						>
-							<input type="hidden" name="shopId" value={shop.id} />
-							<label class="block">
-								<span class="mb-1 block text-sm font-medium">Numéro de suivi Colissimo</span>
-								<Input name="tracking" bind:value={trackingInput} placeholder="ex. 6A12345678901" autocomplete="off" />
-							</label>
-							<Button type="submit" class="h-10 w-full gap-2" disabled={shipSubmitting || trackingInput.trim().length < 6}>
-								<Package class="h-4 w-4" />
-								{shipSubmitting ? 'Envoi en cours…' : 'Colis envoyé'}
-							</Button>
-							<p class="text-xs text-muted-foreground">Le client reçoit l'e-mail « Votre colis est en route » avec le lien de suivi.{shipping.items.length > 1 ? ' Tous les articles du colis passent en « Expédiée ».' : ''}</p>
-							{#if shipError}
-								<p class="rounded-md bg-red-50 p-2 text-sm text-red-700">{shipError}</p>
-							{/if}
-						</form>
+						<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">📦 Pour envoyer, indique le n° de suivi dans le bloc <b>« Expédition »</b> en haut de la page (un numéro par colis).</p>
 					{:else if order.status === 'confirmed'}
 						<!-- Actions pour les commandes confirmées -->
 						<form

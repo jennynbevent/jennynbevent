@@ -2,7 +2,7 @@ import { cartPendingView } from '$lib/cart/pending-view';
 import { finalizeCart } from '$lib/cart/server';
 import { getDeliveryMode } from '$lib/utils/delivery';
 import { optionLines } from '$lib/cart/options';
-import { trackingUrl, parcelLabel, type RelayPoint } from '$lib/delivery/settings';
+import { trackingUrl, parcelLabel, cartParcelSize, carrierFor, normalizeCarrier, CARRIER_LABEL, type RelayPoint } from '$lib/delivery/settings';
 import { syncParcel } from '$lib/delivery/tracking-sync';
 import { isTrackingConfigured } from '$lib/delivery/laposte-suivi';
 import type { PageServerLoad, Actions } from './$types';
@@ -228,6 +228,8 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
             trackingCheckedAt?: string | null;
             arrivedAt?: string | null;
             autoTracking?: boolean;
+            carrier?: string;
+            lines?: Array<{ id: string; name: string; status: string; size: string; sizeLabel: string; carrier: string; tracking: string | null; trackingUrl: string | null; shippedAt: string | null }>;
         } | null = null;
         try {
             const baseCols = 'shipping_relay, shipping_fee, parcel_size, tracking_number, shipped_at, cart_ref, product_name';
@@ -241,23 +243,26 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
             let { data: sh, error: shErr } = await shipQuery(`${baseCols}, tracking_status, tracking_label, tracking_checked_at, relay_arrived_at`);
             if (shErr) ({ data: sh } = await shipQuery(baseCols)); // SQL « suivi » pas encore fait
             if (sh?.shipping_relay) {
-                let parcelRows = [sh];
-                if (sh.cart_ref) {
-                    const { data: rows } = await (locals.supabaseServiceRole as any)
+                // Tous les articles à envoyer de ce panier (chacun avec son transporteur et son suivi)
+                const lineCols = 'id, status, shipping_relay, shipping_fee, product_name, parcel_size, tracking_number, shipped_at';
+                const linesQuery = (cols: string) => {
+                    let q = (locals.supabaseServiceRole as any)
                         .from('orders')
-                        .select('shipping_relay, shipping_fee, product_name')
-                        .eq('cart_ref', sh.cart_ref)
+                        .select(cols)
                         .eq('shop_id', permissions.shopId)
                         .not('shipping_relay', 'is', null)
                         .order('created_at', { ascending: true });
-                    if (rows?.length) parcelRows = rows;
-                }
+                    return sh.cart_ref ? q.eq('cart_ref', sh.cart_ref) : q.eq('id', params.id);
+                };
+                let { data: rows, error: rowsErr } = await linesQuery(`${lineCols}, carrier`);
+                if (rowsErr) ({ data: rows } = await linesQuery(lineCols)); // SQL « chronopost » pas encore fait
+                const parcelRows = rows?.length ? rows : [sh];
                 shipping = {
                     relay: sh.shipping_relay,
                     fee: parcelRows.reduce((t: number, r: any) => t + (Number(r.shipping_fee) || 0), 0),
-                    parcel: parcelLabel(sh.parcel_size),
+                    parcel: parcelLabel(cartParcelSize(parcelRows.map((r: any) => r.parcel_size)) || sh.parcel_size),
                     tracking: sh.tracking_number || null,
-                    trackingUrl: trackingUrl(sh.tracking_number, sh.shipping_relay?.zip),
+                    trackingUrl: trackingUrl(sh.tracking_number, sh.shipping_relay?.zip, (parcelRows.find((r: any) => r.id === params.id) as any)?.carrier || carrierFor(sh.parcel_size)),
                     shippedAt: sh.shipped_at || null,
                     items: parcelRows.map((r: any) => r.product_name),
                     trackingStatus: sh.tracking_status || null,
@@ -265,6 +270,23 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
                     trackingCheckedAt: sh.tracking_checked_at || null,
                     arrivedAt: sh.relay_arrived_at || null,
                     autoTracking: isTrackingConfigured(),
+                    carrier: CARRIER_LABEL[normalizeCarrier((parcelRows.find((r: any) => r.id === params.id) as any)?.carrier || carrierFor(sh.parcel_size))],
+                    lines: parcelRows
+                        .filter((r: any) => r.id)
+                        .map((r: any) => {
+                            const carrier = normalizeCarrier(r.carrier || carrierFor(r.parcel_size));
+                            return {
+                                id: r.id,
+                                name: r.product_name,
+                                status: r.status,
+                                size: r.parcel_size || 'medium',
+                                sizeLabel: parcelLabel(r.parcel_size),
+                                carrier,
+                                tracking: r.tracking_number || null,
+                                trackingUrl: trackingUrl(r.tracking_number, null, carrier),
+                                shippedAt: r.shipped_at || null,
+                            };
+                        }),
                 };
             }
         } catch {
@@ -1373,6 +1395,8 @@ export const actions: Actions = {
         const formData = await request.formData();
         const shopId = String(formData.get('shopId') || '');
         const tracking = String(formData.get('tracking') || '').replace(/\s+/g, '').toUpperCase();
+        const carrier = normalizeCarrier(formData.get('carrier'));
+        let wanted = formData.getAll('ids').map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v));
         const { session } = await locals.safeGetSession();
         const userId = session?.user.id;
         if (!userId || !shopId) return fail(401, { error: 'Non autorisé' });
@@ -1380,7 +1404,7 @@ export const actions: Actions = {
             return fail(403, { error: 'Accès non autorisé à cette boutique' });
         }
         if (!/^[0-9A-Z-]{6,40}$/.test(tracking)) {
-            return fail(400, { error: 'Numéro de suivi invalide (copie-le depuis ton étiquette Colissimo, ex. 6A12345678901).' });
+            return fail(400, { error: 'Numéro de suivi invalide (copie-le depuis ton étiquette, ex. 6A12345678901).' });
         }
 
         const admin = locals.supabaseServiceRole as any;
@@ -1390,30 +1414,43 @@ export const actions: Actions = {
             .eq('id', params.id)
             .eq('shop_id', shopId)
             .maybeSingle();
-        if (!order?.shipping_relay) return fail(400, { error: 'Cette commande n’est pas un envoi Colissimo.' });
-        if (order.status !== 'confirmed') return fail(400, { error: 'La commande doit être « En cours » pour être expédiée.' });
+        if (!order?.shipping_relay) return fail(400, { error: 'Cette commande n’est pas une livraison.' });
 
-        // Tous les articles du même colis (même panier, envoi Colissimo, en cours)
-        let ids = [order.id];
-        let names = [order.product_name];
-        if (order.cart_ref) {
-            const { data: rows } = await admin
-                .from('orders')
-                .select('id, product_name')
-                .eq('cart_ref', order.cart_ref)
-                .eq('shop_id', shopId)
-                .eq('status', 'confirmed')
-                .not('shipping_relay', 'is', null);
-            if (rows?.length) {
-                ids = rows.map((r: any) => r.id);
-                names = rows.map((r: any) => r.product_name);
-            }
-        }
-        const { error: upErr } = await admin
+        // Articles à envoyer de ce panier (ou cette commande seule)
+        let q = admin
             .from('orders')
-            .update({ status: 'ready', tracking_number: tracking, shipped_at: new Date().toISOString() })
+            .select('id, status, product_name, tracking_number')
+            .eq('shop_id', shopId)
+            .not('shipping_relay', 'is', null)
+            .order('created_at', { ascending: true });
+        q = order.cart_ref ? q.eq('cart_ref', order.cart_ref) : q.eq('id', order.id);
+        const { data: all } = await q;
+        const lines = (all || []) as Array<{ id: string; status: string; product_name: string; tracking_number: string | null }>;
+        if (!wanted.length) wanted = lines.filter((l) => l.status === 'confirmed').map((l) => l.id); // ancien formulaire
+        const chosen = lines.filter((l) => wanted.includes(l.id));
+        if (!chosen.length) return fail(400, { error: 'Coche au moins un article à envoyer.' });
+        if (chosen.some((l) => l.status !== 'confirmed')) {
+            return fail(400, { error: 'Un des articles cochés n’est pas « En cours » (paiement à valider, ou déjà expédié).' });
+        }
+        const ids = chosen.map((l) => l.id);
+        const names = chosen.map((l) => l.product_name);
+        const remaining = lines.filter((l) => !ids.includes(l.id) && l.status === 'confirmed').map((l) => l.product_name);
+        const previousParcels = new Set(lines.filter((l) => !ids.includes(l.id) && l.tracking_number && l.tracking_number !== tracking).map((l) => l.tracking_number)).size;
+
+        const now = new Date().toISOString();
+        let { error: upErr } = await admin
+            .from('orders')
+            .update({ status: 'ready', tracking_number: tracking, shipped_at: now, carrier })
             .in('id', ids)
             .eq('shop_id', shopId);
+        if (upErr) {
+            // SQL « chronopost » pas encore fait : on enregistre sans le transporteur
+            ({ error: upErr } = await admin
+                .from('orders')
+                .update({ status: 'ready', tracking_number: tracking, shipped_at: now })
+                .in('id', ids)
+                .eq('shop_id', shopId));
+        }
         if (upErr) {
             await ErrorLogger.logCritical(upErr, { orderId: params.id, shopId }, { action: 'markShipped' });
             return fail(500, { error: 'Erreur lors de la mise à jour de la commande' });
@@ -1431,16 +1468,19 @@ export const actions: Actions = {
                 items: names,
                 relay: order.shipping_relay,
                 tracking,
-                trackingUrl: trackingUrl(tracking, order.shipping_relay?.zip),
+                trackingUrl: trackingUrl(tracking, order.shipping_relay?.zip, carrier),
                 orderRef: order.cart_ref || order.order_ref,
                 url: `${PUBLIC_SITE_URL}/panier/merci/${order.id}`,
+                carrier,
+                remaining,
+                previousParcels,
             });
-            if (!res.success) emailError = "La commande est bien « Expédiée », mais l'e-mail au client n'a pas pu partir.";
+            if (!res.success) emailError = "C'est bien enregistré (« Expédiée »), mais l'e-mail au client n'a pas pu partir.";
         } catch (e) {
             console.error('[markShipped] e-mail:', e);
-            emailError = "La commande est bien « Expédiée », mais l'e-mail au client n'a pas pu partir.";
+            emailError = "C'est bien enregistré (« Expédiée »), mais l'e-mail au client n'a pas pu partir.";
         }
-        return { success: true, emailError };
+        return { success: true, emailError, remaining: remaining.length };
     },
 
     // Colissimo : « Actualiser le suivi »

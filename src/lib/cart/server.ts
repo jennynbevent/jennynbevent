@@ -22,6 +22,7 @@ export type CartLine = {
 	delivery_mode: 'print' | 'email';
 	inspiration_photos: string[];
 	min_days_notice?: number;
+	parcel_size?: string | null; // taille de colis de l'article (livraison)
 };
 
 export type CartData = {
@@ -145,7 +146,7 @@ export async function finalizeCart(
 			payment_provider: opts.provider || null,
 			cart_ref: cartRef,
 			...(relayLine
-				? { shipping_relay: cart.relay, shipping_fee: lineFee, parcel_size: cart.parcel_size || null }
+				? { shipping_relay: cart.relay, shipping_fee: lineFee, parcel_size: l.parcel_size || cart.parcel_size || null }
 				: {}),
 		};
 	});
@@ -205,6 +206,7 @@ export async function finalizeCart(
 				customerEmail: cart.customer_email,
 				customerPhone: cart.customer_phone,
 				paidByCard: opts.byCard,
+				hasXlarge: isRelais && cart.lines.some((l) => l.parcel_size === 'xlarge'),
 				info: cart.additional_information,
 			}),
 		]);

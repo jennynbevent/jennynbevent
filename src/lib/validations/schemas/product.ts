@@ -62,7 +62,7 @@ export const productBaseSchema = z.object({
     show_delivery_options: z.boolean().default(false), // = afficher « Votre QR code »
     show_photo_upload: z.boolean().default(false), // = afficher « Votre photo »
     // Taille de colis pour l'envoi Colissimo
-    parcel_size: z.enum(['small', 'medium', 'large', 'pickup_only', 'email']).default('medium'),
+    parcel_size: z.enum(['small', 'medium', 'large', 'xlarge', 'pickup_only', 'email']).default('medium'),
     // Délai d'envoi Colissimo (jours) ; vide = délai de commande minimum
     ship_days: z.preprocess(
         (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? null : typeof val === 'string' ? parseInt(val, 10) : val),

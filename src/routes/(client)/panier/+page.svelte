@@ -35,7 +35,8 @@
 	$: if (!pointPossible && mode === 'point') mode = 'home';
 	$: isRelais = mode !== 'retrait' && relaisPossible;
 	$: fee = relaisPossible && parcel ? shippingFee(delivery, parcel, $cartTotal) : 0;
-	$: missing = relaisPossible ? missingForFree(delivery, $cartTotal) : null;
+	$: missing = relaisPossible ? missingForFree(delivery, $cartTotal, parcel) : null;
+	$: bigItem = parcel === 'xlarge' ? printItems.find((i) => sizes[i.productId] === 'xlarge') : null;
 	$: freeProgress = delivery?.freeFrom ? Math.min(100, Math.round(($cartTotal / delivery.freeFrom) * 100)) : 0;
 	$: total = Math.round(($cartTotal + (isRelais ? fee : 0)) * 100) / 100;
 
@@ -235,7 +236,7 @@
 									<button type="button" disabled={!relaisPossible} on:click={() => chooseMode('home')} class="flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm disabled:opacity-60 {mode === 'home' && relaisPossible ? 'border-[#7A4F60] bg-[#FBF6F8]' : 'border-neutral-200 bg-white'}">
 										<span class="flex items-center gap-3">
 											<span class="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 {mode === 'home' && relaisPossible ? 'border-[#7A4F60]' : 'border-neutral-300'}">{#if mode === 'home' && relaisPossible}<span class="h-2 w-2 rounded-full bg-[#7A4F60]"></span>{/if}</span>
-											<span>📦 <b>Livraison à domicile · Colissimo</b><br /><span class="text-neutral-500">{relaisPossible ? `La Poste · environ 2 jours après l’envoi` : `Indisponible : « ${blockingItem?.name || 'un article'} » est en retrait uniquement`}</span></span>
+											<span>🚚 <b>Livraison à domicile</b><br /><span class="text-neutral-500">{relaisPossible ? `Suivi du colis envoyé par e-mail` : `Indisponible : « ${blockingItem?.name || 'un article'} » est en retrait uniquement`}</span></span>
 										</span>
 										{#if relaisPossible}<b class="shrink-0">{fee > 0 ? formatPrice(fee) : 'Offerte'}</b>{/if}
 									</button>
@@ -243,7 +244,7 @@
 										<button type="button" disabled={!pointPossible} on:click={() => chooseMode('point')} class="flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm disabled:opacity-60 {mode === 'point' && pointPossible ? 'border-[#7A4F60] bg-[#FBF6F8]' : 'border-neutral-200 bg-white'}">
 											<span class="flex items-center gap-3">
 												<span class="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 {mode === 'point' && pointPossible ? 'border-[#7A4F60]' : 'border-neutral-300'}">{#if mode === 'point' && pointPossible}<span class="h-2 w-2 rounded-full bg-[#7A4F60]"></span>{/if}</span>
-												<span>🏤 <b>Point retrait La Poste · Colissimo</b><br /><span class="text-neutral-500">{pointPossible ? 'Bureau de poste ou relais Pickup de votre choix' : 'Indisponible : colis trop grand pour un point retrait'}</span></span>
+												<span>🏤 <b>Point retrait La Poste</b><br /><span class="text-neutral-500">{pointPossible ? 'Bureau de poste ou relais Pickup de votre choix' : bigItem ? `Non disponible : « ${bigItem.name} » est un article volumineux` : 'Non disponible : colis trop grand pour un point retrait'}</span></span>
 											</span>
 											{#if pointPossible}<b class="shrink-0">{fee > 0 ? formatPrice(fee) : 'Offerte'}</b>{/if}
 										</button>
@@ -303,9 +304,9 @@
 										</label>
 									</div>
 									<div class="rounded-xl border border-[#f3dc9a] bg-[#fffbea] px-4 py-3 text-[13.5px] leading-relaxed">
-										📦 <b>{shipItems.length > 1 ? `Un seul colis pour vos ${shipItems.length} articles` : 'Votre colis'}</b><br />
+										📦 <b>{shipItems.length > 1 ? `Vos ${shipItems.length} articles partent ensemble` : 'Votre colis'}</b><br />
 										Envoi prévu au plus tard le <b>{shipDateLabel}</b>{#if shipItems.length > 1 && longestItem}, car « {longestItem.name} » demande {longestDays} jour{longestDays > 1 ? 's' : ''}{/if}.<br />
-										<span class="text-[12.5px] text-[#8a5a14]">Puis environ 2 jours de livraison La Poste. Vous recevez le numéro de suivi par e-mail. Livraison en France métropolitaine.</span>
+										<span class="text-[12.5px] text-[#8a5a14]">Vous recevez le numéro de suivi par e-mail (un par colis s'il y en a plusieurs). Livraison en France métropolitaine.</span>
 									</div>
 								</div>
 							{/if}
@@ -377,7 +378,7 @@
 							<p class="text-neutral-600">Merci de bien vérifier les informations de commande car en cas d'erreur votre commande pourra être retardée.</p>
 							<div class="flex justify-between pt-1"><span>{items.length} article{items.length > 1 ? 's' : ''}</span><span>{formatPrice($cartTotal)}</span></div>
 							{#if hasPrint && isRelais}
-								<div class="flex justify-between gap-3"><span>Livraison Colissimo{relay?.city ? ` · ${relay.city}` : ''}</span><span class="shrink-0">{fee > 0 ? formatPrice(fee) : 'Offerte'}</span></div>
+								<div class="flex justify-between gap-3"><span>Livraison{relay?.city ? ` · ${relay.city}` : ''}</span><span class="shrink-0">{fee > 0 ? formatPrice(fee) : 'Offerte'}</span></div>
 							{:else if hasPrint}
 								<div class="flex justify-between"><span>Retrait à Andrésy</span><span>{pickupDate ? new Date(pickupDate + 'T12:00:00').toLocaleDateString('fr-FR') + (pickupTime ? ' · ' + pickupTime.slice(0, 5) : '') : 'à choisir'}</span></div>
 							{/if}

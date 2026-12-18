@@ -5,11 +5,15 @@
  * Utilisable côté client comme côté serveur.
  */
 
-export type ParcelSize = 'small' | 'medium' | 'large' | 'pickup_only' | 'email';
+export type ParcelSize = 'small' | 'medium' | 'large' | 'xlarge' | 'pickup_only' | 'email';
+export type ShipSize = 'small' | 'medium' | 'large' | 'xlarge';
+/** Transporteur : La Poste (Colissimo) ou Chronopost (très grands colis) */
+export type Carrier = 'laposte' | 'chronopost';
 
 export type DeliverySettings = {
 	enabled: boolean;
-	prices: { small: number; medium: number; large: number };
+	prices: { small: number; medium: number; large: number; xlarge: number };
+	freeXlarge: boolean; // la livraison offerte s'applique aussi aux très grands colis
 	freeFrom: number | null; // livraison offerte à partir de ce montant d'articles (null = jamais)
 	pointRetrait: boolean; // proposer aussi le point retrait La Poste (petits et moyens colis)
 	prepDays: number; // jours de préparation avant l'envoi
@@ -17,7 +21,8 @@ export type DeliverySettings = {
 
 export const DELIVERY_DEFAULTS: DeliverySettings = {
 	enabled: false,
-	prices: { small: 5.9, medium: 8.9, large: 14.9 },
+	prices: { small: 5.9, medium: 8.9, large: 14.9, xlarge: 29.9 },
+	freeXlarge: false,
 	freeFrom: 120,
 	pointRetrait: true,
 	prepDays: 3,
@@ -27,18 +32,30 @@ export const PARCEL_SIZES: Array<{ id: ParcelSize; label: string; hint: string }
 	{ id: 'small', label: 'Petit colis', hint: 'Faire-part, stickers, papeterie (enveloppe cartonnée)' },
 	{ id: 'medium', label: 'Moyen colis', hint: 'Tasse, panneau A4/A3, petits objets (L+l+h ≤ 150 cm, longueur ≤ 100 cm)' },
 	{ id: 'large', label: 'Grand colis', hint: 'Grands panneaux (150 à 200 cm au total) : domicile uniquement, supplément La Poste' },
+	{ id: 'xlarge', label: 'Très grand colis', hint: 'Trop gros pour La Poste : envoyé par Chronopost, à domicile uniquement' },
 	{ id: 'pickup_only', label: 'Retrait uniquement', hint: 'Trop grand ou fragile : jamais envoyé, retrait à Andrésy' },
 	{ id: 'email', label: 'Fichier par e-mail', hint: 'Rien à envoyer ni à retirer : le client reçoit son fichier par e-mail sous 48 h' },
 ];
 
-const ORDER: Record<string, number> = { small: 1, medium: 2, large: 3 };
+const ORDER: Record<string, number> = { small: 1, medium: 2, large: 3, xlarge: 4 };
+
+/** Le transporteur découle de la taille : très grand colis = Chronopost */
+export function carrierFor(size: string | null | undefined): Carrier {
+	return size === 'xlarge' ? 'chronopost' : 'laposte';
+}
+
+export const CARRIER_LABEL: Record<Carrier, string> = { laposte: 'La Poste', chronopost: 'Chronopost' };
+
+export function normalizeCarrier(v: unknown): Carrier {
+	return v === 'chronopost' ? 'chronopost' : 'laposte';
+}
 
 export function parcelLabel(size: string | null | undefined): string {
 	return PARCEL_SIZES.find((p) => p.id === size)?.label || 'Moyen colis';
 }
 
 export function normalizeParcelSize(v: unknown): ParcelSize {
-	return v === 'small' || v === 'medium' || v === 'large' || v === 'pickup_only' || v === 'email' ? v : 'medium';
+	return v === 'small' || v === 'medium' || v === 'large' || v === 'xlarge' || v === 'pickup_only' || v === 'email' ? v : 'medium';
 }
 
 function num(v: unknown, fallback: number): number {
@@ -57,7 +74,9 @@ export function readDeliverySettings(raw: unknown): DeliverySettings {
 			small: num(p.small, DELIVERY_DEFAULTS.prices.small),
 			medium: num(p.medium, DELIVERY_DEFAULTS.prices.medium),
 			large: num(p.large, DELIVERY_DEFAULTS.prices.large),
+			xlarge: num(p.xlarge, DELIVERY_DEFAULTS.prices.xlarge),
 		},
+		freeXlarge: r.freeXlarge === true,
 		freeFrom: r.freeFrom === undefined ? DELIVERY_DEFAULTS.freeFrom : free,
 		pointRetrait: r.pointRetrait !== false,
 		prepDays: Math.min(30, Math.max(0, Math.round(num(r.prepDays, DELIVERY_DEFAULTS.prepDays)))),
@@ -68,8 +87,8 @@ export function readDeliverySettings(raw: unknown): DeliverySettings {
  * Taille du colis pour un ensemble d'articles imprimés :
  * la plus grande taille l'emporte. null si un article est « retrait uniquement ».
  */
-export function cartParcelSize(sizes: Array<string | null | undefined>): 'small' | 'medium' | 'large' | null {
-	let best: 'small' | 'medium' | 'large' = 'small';
+export function cartParcelSize(sizes: Array<string | null | undefined>): ShipSize | null {
+	let best: ShipSize = 'small';
 	for (const s of sizes) {
 		const n = normalizeParcelSize(s);
 		if (n === 'email') continue;
@@ -80,14 +99,15 @@ export function cartParcelSize(sizes: Array<string | null | undefined>): 'small'
 }
 
 /** Frais de port à payer (0 si la livraison est offerte) */
-export function shippingFee(settings: DeliverySettings, size: 'small' | 'medium' | 'large', itemsTotal: number): number {
-	if (settings.freeFrom !== null && itemsTotal >= settings.freeFrom) return 0;
+export function shippingFee(settings: DeliverySettings, size: ShipSize, itemsTotal: number): number {
+	if (settings.freeFrom !== null && itemsTotal >= settings.freeFrom && (size !== 'xlarge' || settings.freeXlarge)) return 0;
 	return settings.prices[size];
 }
 
 /** Ce qu'il manque pour avoir la livraison offerte */
-export function missingForFree(settings: DeliverySettings, itemsTotal: number): number | null {
+export function missingForFree(settings: DeliverySettings, itemsTotal: number, size?: string | null): number | null {
 	if (settings.freeFrom === null) return null;
+	if (size === 'xlarge' && !settings.freeXlarge) return null;
 	return Math.max(0, Math.round((settings.freeFrom - itemsTotal) * 100) / 100);
 }
 
@@ -129,7 +149,9 @@ export function readShipAddress(raw: unknown): ShipAddress | null {
 	return a;
 }
 
-export const REMISE_DOMICILE = 'Livraison à domicile (Colissimo)';
+export const REMISE_DOMICILE = 'Livraison à domicile';
+/** Anciennes commandes */
+export const REMISE_DOMICILE_OLD = 'Livraison à domicile (Colissimo)';
 export const REMISE_POINT = 'Point retrait La Poste (Colissimo)';
 /** @deprecated */
 export const REMISE_RELAIS = REMISE_DOMICILE;
@@ -138,9 +160,10 @@ export function shipLabel(a: { kind?: string } | null | undefined): string {
 	return a?.kind === 'point' ? 'Point retrait La Poste' : 'Livraison à domicile';
 }
 
-/** Page de suivi La Poste */
-export function trackingUrl(tracking: string | null | undefined, _zip?: string | null): string | null {
+/** Page de suivi du transporteur */
+export function trackingUrl(tracking: string | null | undefined, _zip?: string | null, carrier?: string | null): string | null {
 	if (!tracking) return null;
+	if (carrier === 'chronopost') return `https://www.chronopost.fr/tracking-no-cms/suivi-page?listeNumerosLT=${encodeURIComponent(tracking)}`;
 	return `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(tracking)}`;
 }
 
