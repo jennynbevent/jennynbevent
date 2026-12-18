@@ -37,7 +37,22 @@
 	} from '$lib/components/ui/card';
 	import { Plus, Trash2, GripVertical, ImagePlus, X } from 'lucide-svelte';
 	import Sortable from 'sortablejs';
-	import { tierOf, tierDiscounts, formatEuro } from '$lib/cart/options';
+	import { tierOf, tierDiscounts, formatEuro, freeQtyConfig, freeQtyDescription } from '$lib/cart/options';
+
+	// Quantité : packs fixes ↔ quantité libre (+ / −)
+	function setQtyMode(field: CustomizationField, free: boolean) {
+		if (free) {
+			const first = field.options[0] || { label: '1', price: 0 };
+			const opts = [{ ...first, label: first.label || '1', description: freeQtyDescription(1, null) }, ...field.options.slice(1)];
+			updateField(field.id, { options: opts });
+		} else {
+			updateField(field.id, { options: field.options.map((o) => ({ label: o.label, price: o.price })) });
+		}
+	}
+	function setQtyConf(field: CustomizationField, step: number, max: number | null) {
+		const opts = field.options.map((o, i) => (i === 0 ? { ...o, description: freeQtyDescription(step, max) } : o));
+		updateField(field.id, { options: opts });
+	}
 
 	// Props
 	export let fields: CustomizationField[];
@@ -61,7 +76,7 @@
 		{ value: 'single-select', label: 'Choix unique' },
 		{ value: 'multi-select', label: 'Choix multiples' },
 		// Prix dégressifs : seulement pour les articles (pas pour les demandes personnalisées)
-		...(isCustomForm ? [] : [{ value: 'quantity-tiers', label: 'Quantité avec prix dégressifs' }]),
+		...(isCustomForm ? [] : [{ value: 'quantity-tiers', label: 'Quantité (packs ou + / −)' }]),
 	];
 
 	// Fonctions de gestion des champs
@@ -346,6 +361,66 @@
 
 						<!-- Paliers pour « Quantité avec prix dégressifs » -->
 						{#if field.type === 'quantity-tiers'}
+							{@const freeCfg = freeQtyConfig(field.options)}
+							<div class="grid grid-cols-2 gap-2">
+								<button type="button" class="rounded-xl border-2 px-3 py-2 text-left text-sm {freeCfg ? 'border-gray-200' : 'border-[#7A4F60] bg-[#FBF6F8]'}" on:click={() => setQtyMode(field, false)}>
+									<b class="block">Packs fixes</b><span class="text-xs text-gray-500">Le client choisit un pack (20, 50, 100…)</span>
+								</button>
+								<button type="button" class="rounded-xl border-2 px-3 py-2 text-left text-sm {freeCfg ? 'border-[#7A4F60] bg-[#FBF6F8]' : 'border-gray-200'}" on:click={() => setQtyMode(field, true)}>
+									<b class="block">Quantité libre (+ / −)</b><span class="text-xs text-gray-500">Le client tape le nombre qu'il veut</span>
+								</button>
+							</div>
+						{/if}
+						{#if field.type === 'quantity-tiers' && freeQtyConfig(field.options)}
+							{@const cfg = freeQtyConfig(field.options)}
+							{@const discounts = tierDiscounts(field.options)}
+							<div class="space-y-3">
+								<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+									<label class="text-sm">
+										<span class="mb-1 block font-medium">Minimum</span>
+										<input type="number" min="1" step="1" value={field.options[0]?.label} on:input={(e) => updateOption(field.id, 0, { label: String(parseInt(e.currentTarget.value, 10) || '') })} class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+									</label>
+									<label class="text-sm">
+										<span class="mb-1 block font-medium">Prix à l'unité (€)</span>
+										<input type="number" min="0" step="0.01" value={field.options[0]?.price} on:input={(e) => updateOption(field.id, 0, { price: parseFloat(e.currentTarget.value) || 0 })} class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+									</label>
+									<label class="text-sm">
+										<span class="mb-1 block font-medium">Par lots de</span>
+										<input type="number" min="1" step="1" value={cfg?.step || 1} on:input={(e) => setQtyConf(field, parseInt(e.currentTarget.value, 10) || 1, cfg?.max || null)} class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+									</label>
+									<label class="text-sm">
+										<span class="mb-1 block font-medium">Maximum <span class="font-normal text-gray-400">(facultatif)</span></span>
+										<input type="number" min="0" step="1" value={cfg?.max || ''} placeholder="aucun" on:input={(e) => setQtyConf(field, cfg?.step || 1, parseInt(e.currentTarget.value, 10) || null)} class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+									</label>
+								</div>
+								<p class="text-xs text-gray-500">« Par lots de 5 » : le client peut commander {field.options[0]?.label || 10}, {(parseInt(field.options[0]?.label, 10) || 10) + 5}, {(parseInt(field.options[0]?.label, 10) || 10) + 10}… Laisse 1 pour n'importe quel nombre.</p>
+								<label class="text-sm font-medium">Remises par quantité <span class="font-normal text-gray-400">(facultatif)</span></label>
+								{#if field.options.length > 1}
+									<div class="hidden grid-cols-[1fr_1fr_0.7fr_2rem] gap-2 px-1 text-xs text-gray-500 sm:grid">
+										<span>À partir de</span><span>Prix à l'unité (€)</span><span>Remise</span><span></span>
+									</div>
+								{/if}
+								{#each field.options as option, optionIndex}
+									{#if optionIndex > 0}
+										{@const tier = tierOf(option)}
+										<div class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_1fr_0.7fr_2rem]">
+											<input type="number" min="1" step="1" value={option.label} on:input={(e) => updateOption(field.id, optionIndex, { label: String(parseInt(e.currentTarget.value, 10) || '') })} placeholder="Ex : 50" aria-label="À partir de" class="w-full rounded-md border px-3 py-2 text-sm {tier ? 'border-gray-300' : 'border-red-500'}" />
+											<input type="number" min="0" step="0.01" value={option.price} on:input={(e) => updateOption(field.id, optionIndex, { price: parseFloat(e.currentTarget.value) || 0 })} placeholder="Ex : 2.20" aria-label="Prix à l'unité" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+											<span class="text-sm text-gray-500">{discounts[optionIndex] ? `-${discounts[optionIndex]} %` : '—'}</span>
+											<Button type="button" variant="ghost" size="sm" on:click={() => removeOption(field.id, optionIndex)} class="h-8 w-8 p-0"><Trash2 class="h-3 w-3" /></Button>
+										</div>
+									{/if}
+								{/each}
+								<Button type="button" variant="outline" size="sm" on:click={() => addOption(field.id)}>
+									<Plus class="mr-1 h-3 w-3" />
+									Ajouter une remise
+								</Button>
+								<p class="rounded-md bg-pink-50 px-3 py-2 text-xs text-gray-600">
+									Le client choisit sa quantité avec + / −. Le prix = quantité × prix à l'unité du palier atteint (le prix de base de l'article ne compte plus).
+									Sans remise : le même prix à l'unité pour toutes les quantités.
+								</p>
+							</div>
+						{:else if field.type === 'quantity-tiers'}
 							{@const discounts = tierDiscounts(field.options)}
 							<div class="space-y-3">
 								<label class="text-sm font-medium">Paliers de quantité</label>

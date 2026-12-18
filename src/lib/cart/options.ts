@@ -5,7 +5,7 @@ export type CustomField = {
 	label: string;
 	type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 	required?: boolean;
-	options?: Array<{ label: string; price?: number }>;
+	options?: Array<{ label: string; price?: number; description?: string }>;
 };
 
 export function buildSelectedOptions(customFields: CustomField[], customizationData: Record<string, any> | undefined) {
@@ -23,8 +23,7 @@ export function buildSelectedOptions(customFields: CustomField[], customizationD
 				selectedOptions[key] = { value: option.label, type: field.type, price: option.price || 0, fieldId, fieldType: field.type };
 		} else if (field.type === 'quantity-tiers' && Array.isArray(field.options)) {
 			// Quantité avec prix dégressifs : le prix de l'article = quantité × prix à l'unité
-			const option = field.options.find((opt) => opt.label === value);
-			const tier = option ? tierOf(option) : null;
+			const tier = qtyTierFor(field.options, value);
 			if (tier)
 				selectedOptions[key] = {
 					value: `${tier.quantity} (à ${formatEuro(tier.unitPrice)} l'unité)`,
@@ -99,4 +98,66 @@ export function tierDiscounts(options: Array<{ label: string; price?: number }>)
 
 export function formatEuro(n: number) {
 	return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+}
+
+// ===== Quantité libre (+ / −) =====
+// Même type de champ « Quantité » : options = paliers « à partir de X → prix à l'unité ».
+// Le 1er palier = minimum de commande. Le réglage est rangé dans la description du 1er palier :
+// « libre;lots=5;max=500 ». Sans « libre » : packs fixes (fonctionnement d'origine).
+
+export type QtyOption = { label: string; price?: number; description?: string };
+export type FreeQty = { min: number; step: number; max: number | null; tiers: Array<{ quantity: number; unitPrice: number }> };
+
+export function freeQtyConfig(options: QtyOption[] | undefined | null): FreeQty | null {
+	const d = String(options?.[0]?.description || '');
+	if (!d.startsWith('libre')) return null;
+	const tiers = (options || [])
+		.map((o) => tierOf(o))
+		.filter(Boolean)
+		.map((t) => ({ quantity: t!.quantity, unitPrice: t!.unitPrice }))
+		.sort((a, b) => a.quantity - b.quantity);
+	if (!tiers.length) return null;
+	const num = (k: string) => {
+		const m = new RegExp(`${k}=(\\d+)`).exec(d);
+		return m ? parseInt(m[1], 10) : 0;
+	};
+	const step = Math.max(1, num('lots') || 1);
+	const max = num('max') || null;
+	return { min: tiers[0].quantity, step, max: max && max >= tiers[0].quantity ? max : null, tiers };
+}
+
+export function freeQtyDescription(step: number, max: number | null): string {
+	return `libre;lots=${Math.max(1, Math.floor(step) || 1)}${max ? `;max=${Math.floor(max)}` : ''}`;
+}
+
+/** Quantité valide pour ce réglage ? (minimum, lots, maximum) */
+export function freeQtyValid(cfg: FreeQty, q: number): boolean {
+	if (!Number.isInteger(q) || q < cfg.min) return false;
+	if ((q - cfg.min) % cfg.step !== 0) return false;
+	if (cfg.max && q > cfg.max) return false;
+	return q <= 100000;
+}
+
+/** Prix pour une quantité libre : le palier atteint donne le prix à l'unité */
+export function freeQtyTier(cfg: FreeQty, q: number) {
+	if (!freeQtyValid(cfg, q)) return null;
+	let unit = cfg.tiers[0].unitPrice;
+	let idx = 0;
+	cfg.tiers.forEach((t, i) => {
+		if (q >= t.quantity) {
+			unit = t.unitPrice;
+			idx = i;
+		}
+	});
+	const next = cfg.tiers[idx + 1] || null;
+	return { quantity: q, unitPrice: unit, total: Math.round(q * unit * 100) / 100, index: idx, next };
+}
+
+/** Palier choisi, quel que soit le mode (packs fixes ou quantité libre) */
+export function qtyTierFor(options: QtyOption[] | undefined | null, value: unknown) {
+	if (value === undefined || value === null || value === '') return null;
+	const cfg = freeQtyConfig(options);
+	if (cfg) return freeQtyTier(cfg, parseInt(String(value), 10));
+	const o = (options || []).find((x) => x.label === value);
+	return o ? tierOf(o) : null;
 }

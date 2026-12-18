@@ -5,7 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Textarea } from '$lib/components/ui/textarea';
-	import { tierOf, tierDiscounts, formatEuro } from '$lib/cart/options';
+	import { tierOf, tierDiscounts, formatEuro, qtyTierFor, freeQtyConfig, freeQtyTier } from '$lib/cart/options';
 	import { optionIcon } from '$lib/utils/option-icon';
 	import { ChevronDown, X, Check } from 'lucide-svelte';
 	import { fade, fly } from 'svelte/transition';
@@ -67,7 +67,7 @@
 	$: totalPrice = (() => {
 		// « Quantité avec prix dégressifs » choisie : elle remplace le prix de base
 		const qtyField = customFields.find((f) => f.type === 'quantity-tiers' && $formData.customization_data?.[f.id]);
-		const qtyTier = qtyField ? tierOf(qtyField.options?.find((o) => o.label === $formData.customization_data?.[qtyField.id]) || { label: '' }) : null;
+		const qtyTier = qtyField ? qtyTierFor(qtyField.options, $formData.customization_data?.[qtyField.id]) : null;
 		let total = qtyTier ? qtyTier.total : Number(product.base_price) || 0;
 		customFields.forEach((field) => {
 			const v = $formData.customization_data?.[field.id];
@@ -83,6 +83,16 @@
 	let openField: Field | null = null;
 	function openDrawer(f: Field) {
 		openField = f;
+		// Quantité libre : on part du minimum
+		const cfg = f.type === 'quantity-tiers' ? freeQtyConfig(f.options) : null;
+		if (cfg && !$formData.customization_data?.[f.id]) setValue(f.id, String(cfg.min));
+	}
+	/** Quantité libre : ramène le nombre tapé sur une valeur possible (minimum, lots, maximum) */
+	function snapQty(cfg: NonNullable<ReturnType<typeof freeQtyConfig>>, q: number) {
+		if (!Number.isFinite(q) || q < cfg.min) q = cfg.min;
+		q = cfg.min + Math.ceil((q - cfg.min) / cfg.step) * cfg.step;
+		if (cfg.max && q > cfg.max) q = cfg.min + Math.floor((cfg.max - cfg.min) / cfg.step) * cfg.step;
+		return q;
 	}
 	function closeDrawer() {
 		openField = null;
@@ -95,8 +105,7 @@
 		setValue(id, cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]);
 	}
 	function tierFor(f: Field, v: any) {
-		const o = f.options?.find((x) => x.label === v);
-		return o ? tierOf(o) : null;
+		return qtyTierFor(f.options, v);
 	}
 	/** Texte affiché à droite du nom de la rubrique */
 	function shownValue(f: Field, v: any): string {
@@ -337,7 +346,43 @@
 					<button type="button" aria-label="Fermer" class="rounded-full p-1.5 text-neutral-700 hover:bg-neutral-100" on:click={closeDrawer}><X class="h-6 w-6" strokeWidth={1.4} /></button>
 				</div>
 				<div class="flex-1 overflow-y-auto">
-					{#if openField.type === 'quantity-tiers'}
+					{#if openField.type === 'quantity-tiers' && freeQtyConfig(openField.options)}
+						{@const cfg = freeQtyConfig(openField.options)}
+						{#if cfg}
+							{@const q = parseInt(String($formData.customization_data?.[openField.id] ?? cfg.min), 10) || cfg.min}
+							{@const t = freeQtyTier(cfg, q)}
+							{@const ref = cfg.tiers[0].unitPrice}
+							<div class="space-y-5 p-6 sm:p-7">
+								<p class="text-sm text-neutral-500">Minimum {cfg.min}{cfg.step > 1 ? ` · par ${cfg.step}` : ''}{cfg.max ? ` · maximum ${cfg.max}` : ''}</p>
+								<div class="flex flex-wrap items-center gap-4">
+									<div class="flex items-center overflow-hidden rounded-xl border" style="border-color: rgba(0,0,0,0.12);">
+										<button type="button" aria-label="Moins" class="flex h-12 w-12 items-center justify-center text-2xl disabled:opacity-30" style={`color: #7A4F60; background-color: ${softColor};`} disabled={q <= cfg.min} on:click={() => openField && setValue(openField.id, String(snapQty(cfg, q - cfg.step)))}>−</button>
+										<input type="number" inputmode="numeric" min={cfg.min} step={cfg.step} value={q} aria-label="Quantité" class="h-12 w-20 border-0 text-center text-lg font-bold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" on:change={(e) => { const n = snapQty(cfg, parseInt(e.currentTarget.value, 10)); e.currentTarget.value = String(n); openField && setValue(openField.id, String(n)); }} />
+										<button type="button" aria-label="Plus" class="flex h-12 w-12 items-center justify-center text-2xl disabled:opacity-30" style={`color: #7A4F60; background-color: ${softColor};`} disabled={!!cfg.max && q + cfg.step > cfg.max} on:click={() => openField && setValue(openField.id, String(snapQty(cfg, q + cfg.step)))}>+</button>
+									</div>
+									{#if t}<span class="text-[15px]">× <b>{formatEuro(t.unitPrice)}</b> l'unité</span>{/if}
+								</div>
+								{#if cfg.tiers.length > 1}
+									<div class="grid gap-2" style={`grid-template-columns: repeat(${Math.min(cfg.tiers.length, 4)}, minmax(0, 1fr));`}>
+										{#each cfg.tiers as tier, i}
+											{@const nextQ = cfg.tiers[i + 1]?.quantity}
+											{@const on = t?.index === i}
+											{@const disc = ref > 0 && tier.unitPrice < ref ? Math.round((1 - tier.unitPrice / ref) * 100) : 0}
+											<div class="rounded-xl border px-2 py-2 text-center text-[12.5px] leading-snug" style={on ? `border-color: ${buttonColor}; background-color: ${softColor}; color: #6B4254; font-weight: 700;` : 'border-color: rgba(0,0,0,0.1);'}>
+												{nextQ ? `${tier.quantity} à ${nextQ - 1}` : `${tier.quantity} et +`}<br />{formatEuro(tier.unitPrice)}/u{disc ? ` · -${disc}%` : ''}
+											</div>
+										{/each}
+									</div>
+								{/if}
+								{#if t?.next}
+									<p class="rounded-xl px-4 py-2.5 text-sm" style={`background-color: ${buttonColor}14; color: #6B4254;`}>🎁 Encore <b>{t.next.quantity - q}</b> pour passer à <b>{formatEuro(t.next.unitPrice)} l'unité</b></p>
+								{/if}
+								{#if t}
+									<div class="flex justify-between border-t pt-3 text-[15px]" style="border-color: rgba(0,0,0,0.08);"><span>Total</span><b>{formatEuro(t.total)}</b></div>
+								{/if}
+							</div>
+						{/if}
+					{:else if openField.type === 'quantity-tiers'}
 						{#each drawerTiers as row}
 							{@const isSel = $formData.customization_data?.[openField.id] === row.label}
 							<button type="button" class="flex w-full items-center gap-3 border-b px-6 py-4 text-left text-[15px] sm:px-7 sm:py-5" style={`border-color: rgba(0,0,0,0.06); ${isSel ? `background-color: ${softColor};` : ''}`} on:click={() => openField && setValue(openField.id, row.label)}>

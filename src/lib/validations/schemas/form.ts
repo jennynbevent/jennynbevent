@@ -1,3 +1,4 @@
+import { freeQtyConfig, freeQtyValid } from '$lib/cart/options';
 import { z } from 'zod';
 import { uuidSchema, priceSchema } from './common';
 
@@ -136,8 +137,21 @@ export function createDynamicCustomizationSchema(fields: Array<{
                 }
                 break;
 
-            case 'single-select':
             case 'quantity-tiers':
+                if (freeQtyConfig(field.options)) {
+                    // Quantité libre (+ / −) : un nombre qui respecte minimum, lots et maximum
+                    const cfg = freeQtyConfig(field.options)!;
+                    validator = z.preprocess(
+                        (v) => (v === '' || v === null || v === undefined ? undefined : String(v)),
+                        field.required ? z.string({ required_error: `${field.label} est requis` }) : z.string().optional()
+                    ).refine(
+                        (v: any) => v === undefined || freeQtyValid(cfg, parseInt(String(v), 10)),
+                        `Quantité minimum ${cfg.min}${cfg.step > 1 ? `, par ${cfg.step}` : ''}${cfg.max ? `, maximum ${cfg.max}` : ''}`
+                    );
+                    break;
+                }
+                // falls through : packs fixes
+            case 'single-select':
                 validator = z.string();
                 if (field.required) {
                     validator = validator.min(1, `${field.label} est requis`);
