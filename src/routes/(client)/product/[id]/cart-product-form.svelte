@@ -62,6 +62,16 @@
 	const { form: formData, enhance, submitting } = form;
 
 	$: if (!$formData.customization_data) $formData.customization_data = {};
+	// Quantité libre (+ / −) : la quantité minimum est choisie d'office
+	$: if ($formData.customization_data) {
+		for (const f of customFields) {
+			const cfg = f.type === 'quantity-tiers' ? freeQtyConfig(f.options) : null;
+			const cur = $formData.customization_data[f.id];
+			if (cfg && (cur === undefined || cur === null || cur === '')) {
+				$formData.customization_data = { ...$formData.customization_data, [f.id]: String(cfg.min) };
+			}
+		}
+	}
 	$: showDeliveryOptions = !!product?.show_delivery_options;
 
 	$: totalPrice = (() => {
