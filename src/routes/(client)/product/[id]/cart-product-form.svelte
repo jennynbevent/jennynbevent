@@ -351,7 +351,6 @@
 						{#if cfg}
 							{@const q = parseInt(String($formData.customization_data?.[openField.id] ?? cfg.min), 10) || cfg.min}
 							{@const t = freeQtyTier(cfg, q)}
-							{@const ref = cfg.tiers[0].unitPrice}
 							<div class="space-y-5 p-6 sm:p-7">
 								<p class="text-sm text-neutral-500">Minimum {cfg.min}{cfg.step > 1 ? ` · par ${cfg.step}` : ''}{cfg.max ? ` · maximum ${cfg.max}` : ''}</p>
 								<div class="flex flex-wrap items-center gap-4">
@@ -367,9 +366,8 @@
 										{#each cfg.tiers as tier, i}
 											{@const nextQ = cfg.tiers[i + 1]?.quantity}
 											{@const on = t?.index === i}
-											{@const disc = ref > 0 && tier.unitPrice < ref ? Math.round((1 - tier.unitPrice / ref) * 100) : 0}
 											<div class="rounded-xl border px-2 py-2 text-center text-[12.5px] leading-snug" style={on ? `border-color: ${buttonColor}; background-color: ${softColor}; color: #6B4254; font-weight: 700;` : 'border-color: rgba(0,0,0,0.1);'}>
-												{nextQ ? `${tier.quantity} à ${nextQ - 1}` : `${tier.quantity} et +`}<br />{formatEuro(tier.unitPrice)}/u{disc ? ` · -${disc}%` : ''}
+												{nextQ ? `${tier.quantity} à ${nextQ - 1}` : `${tier.quantity} et +`}<br />{formatEuro(tier.unitPrice)} l'unité
 											</div>
 										{/each}
 									</div>
