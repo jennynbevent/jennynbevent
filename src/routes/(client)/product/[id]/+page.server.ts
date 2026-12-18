@@ -114,15 +114,17 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 		// Disponibilité (Bientôt de retour / Indisponible) et délai d'envoi
 		let availability = 'available';
 		let shipDays: number | null = null;
+		let parcelSize: string | null = null;
 		{
 			const { data: av, error: avError } = await (locals.supabaseServiceRole as any)
 				.from('products')
-				.select('availability, ship_days')
+				.select('availability, ship_days, parcel_size')
 				.eq('id', product.id)
 				.single();
 			if (!avError && av) {
 				availability = av.availability || 'available';
 				shipDays = typeof av.ship_days === 'number' ? av.ship_days : null;
+				parcelSize = av.parcel_size || null;
 			}
 		}
 		// Stock (colonnes ajoutées séparément : ignorées si absentes)
@@ -143,7 +145,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 		const dynamicSchema = createLocalDynamicSchema(customFields || []);
 		return {
 			shop,
-			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
+			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, parcel_size: parcelSize, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
 			productImages,
 			customForm,
 			customFields: customFields || [],

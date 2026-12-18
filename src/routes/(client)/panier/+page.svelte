@@ -125,6 +125,7 @@
 	$: shipItems = printItems.filter((i) => !unavailableMap[i.productId]);
 	$: longestItem = shipItems.reduce<(typeof shipItems)[number] | null>((best, i) => (!best || itemShipDays(i) > itemShipDays(best) ? i : best), null);
 	$: longestDays = longestItem ? itemShipDays(longestItem) : 0;
+	$: shipWhen = longestDays > 0 ? `le ${shipDateLabel}` : 'sous 24 à 48 h';
 	$: shipDateLabel = (() => {
 		const d = new Date();
 		d.setDate(d.getDate() + longestDays);
@@ -190,13 +191,15 @@
 				<div class="min-w-0 space-y-3">
 					{#each items as item (item.ref)}
 						<div class="flex items-start gap-4 rounded-2xl border bg-white p-3.5 {unavailableMap[item.productId] ? 'opacity-70' : ''}">
-							{#if item.image}
-								<img src={item.image} alt="" class="h-[72px] w-[72px] shrink-0 rounded-xl object-cover {unavailableMap[item.productId] ? 'grayscale' : ''}" />
-							{:else}
-								<div class="h-[72px] w-[72px] shrink-0 rounded-xl bg-[#F3E6EA]"></div>
-							{/if}
+							<a href="/product/{item.productId}" class="shrink-0" aria-label="Voir la fiche : {item.name}">
+								{#if item.image}
+									<img src={item.image} alt="" class="h-[72px] w-[72px] rounded-xl object-cover transition-opacity hover:opacity-85 {unavailableMap[item.productId] ? 'grayscale' : ''}" />
+								{:else}
+									<div class="h-[72px] w-[72px] rounded-xl bg-[#F3E6EA]"></div>
+								{/if}
+							</a>
 							<div class="min-w-0 flex-1">
-								<p class="font-semibold">{item.name}</p>
+								<a href="/product/{item.productId}" class="font-semibold underline-offset-2 hover:underline">{item.name}</a>
 								{#each item.lines as l}<p class="truncate text-[13px] text-neutral-500">{l}</p>{/each}
 								{#if unavailableMap[item.productId]}
 									<span class="mt-1 inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-[12px] font-semibold text-neutral-600">
@@ -207,9 +210,13 @@
 									{item.mode === 'email' ? '✉️ Par e-mail · sous 48 h' : '📍 Retrait uniquement'}
 								</span>
 								{:else if isRelais}
-									<span class="mt-1 inline-block rounded-full bg-[#fff4e0] px-2.5 py-0.5 text-[12px] font-semibold text-[#8a5a14]">
-										📦 Envoi sous {itemShipDays(item)} jour{itemShipDays(item) > 1 ? 's' : ''}
-									</span>
+									{#if itemShipDays(item) > 0}
+										<span class="mt-1 inline-block rounded-full bg-[#F3E8ED] px-2.5 py-0.5 text-[12px] font-semibold text-[#6B4254]">
+											✂️ Fabrication sur mesure : {itemShipDays(item)} jour{itemShipDays(item) > 1 ? 's' : ''}
+										</span>
+									{:else}
+										<span class="mt-1 inline-block rounded-full bg-[#eaf5ea] px-2.5 py-0.5 text-[12px] font-semibold text-[#3d6b3d]">⚡ Prêt à partir</span>
+									{/if}
 								{/if}
 							</div>
 							<div class="flex shrink-0 flex-col items-end gap-2">
@@ -304,9 +311,11 @@
 										</label>
 									</div>
 									<div class="rounded-xl border border-[#f3dc9a] bg-[#fffbea] px-4 py-3 text-[13.5px] leading-relaxed">
-										📦 <b>{shipItems.length > 1 ? `Vos ${shipItems.length} articles partent ensemble` : 'Votre colis'}</b><br />
-										Envoi prévu au plus tard le <b>{shipDateLabel}</b>{#if shipItems.length > 1 && longestItem}, car « {longestItem.name} » demande {longestDays} jour{longestDays > 1 ? 's' : ''}{/if}.<br />
-										<span class="text-[12.5px] text-[#8a5a14]">Vous recevez le numéro de suivi par e-mail (un par colis s'il y en a plusieurs). Livraison en France métropolitaine.</span>
+										📦 <b>{shipItems.length > 1 ? `Vos ${shipItems.length} articles partent ensemble ${shipWhen}` : `Envoi prévu ${shipWhen}`}</b><br />
+										{#if longestItem && longestDays > 0}
+											{#if shipItems.length > 1}« {longestItem.name} » est <b>fabriqué sur mesure en {longestDays} jour{longestDays > 1 ? 's' : ''}</b> : nous attendons qu'il soit terminé pour tout vous envoyer en même temps.{:else}Votre article est <b>fabriqué sur mesure en {longestDays} jour{longestDays > 1 ? 's' : ''}</b>, puis expédié.{/if}<br />
+										{/if}
+										<span class="text-[12.5px] text-[#8a5a14]">Livraison ensuite en 2 à 3 jours environ. Vous recevez le numéro de suivi par e-mail (un par colis s'il y en a plusieurs). Livraison en France métropolitaine.</span>
 									</div>
 								</div>
 							{/if}
@@ -363,7 +372,7 @@
 							<input name="customer_email" type="email" bind:value={email} required maxlength="200" placeholder="votre@email.com" autocomplete="email" class="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-none focus:border-[#BC90A5]" />
 						</label>
 						<label class="block">
-							<span class="mb-1.5 block text-sm font-medium">{isRelais ? 'Téléphone * ' : hasPrint ? 'Numéro de téléphone *' : 'Numéro de téléphone (facultatif)'}{#if isRelais}<span class="font-normal text-neutral-500">(pour La Poste)</span>{/if}</span>
+							<span class="mb-1.5 block text-sm font-medium">{isRelais ? 'Téléphone * ' : hasPrint ? 'Numéro de téléphone *' : 'Numéro de téléphone (facultatif)'}{#if isRelais}<span class="font-normal text-neutral-500">(pour le livreur)</span>{/if}</span>
 							<input name="customer_phone" type="tel" bind:value={phone} maxlength="40" placeholder="06 12 34 56 78" autocomplete="tel" class="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-none focus:border-[#BC90A5]" />
 						</label>
 						<label class="block">
@@ -392,7 +401,7 @@
 						</button>
 						{#if !canOrder && items.length}
 							<p class="text-center text-xs text-neutral-500">
-								{blockedItems.length ? `Retirez « ${blockedItems[0].name} » (plus disponible pour le moment).` : !name.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Indiquez votre nom et votre e-mail.' : isRelais ? (!addressOk ? 'Complétez l’adresse de livraison.' : 'Indiquez votre téléphone pour La Poste.') : !(pickupDate && (!needsSlot || pickupTime)) ? 'Choisissez la date et le créneau de retrait.' : 'Indiquez votre numéro de téléphone.'}
+								{blockedItems.length ? `Retirez « ${blockedItems[0].name} » (plus disponible pour le moment).` : !name.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Indiquez votre nom et votre e-mail.' : isRelais ? (!addressOk ? 'Complétez l’adresse de livraison.' : 'Indiquez votre téléphone pour le livreur.') : !(pickupDate && (!needsSlot || pickupTime)) ? 'Choisissez la date et le créneau de retrait.' : 'Indiquez votre numéro de téléphone.'}
 							</p>
 						{/if}
 					</div>

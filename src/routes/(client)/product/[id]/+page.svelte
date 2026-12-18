@@ -316,10 +316,28 @@
 						>
 							{#if product.booking_type === 'reservation'}
 								{#if Number(product.max_reservation_days) > 0}Location de {product.max_reservation_days} jour{Number(product.max_reservation_days) > 1 ? 's' : ''} maximum{:else}Location à la journée{/if}
-							{:else}
+							{:else if product.parcel_size === 'email'}
 								Temps de préparation minimum : {product.min_days_notice || 0} jours
 							{/if}
 						</p>
+						{#if product.booking_type !== 'reservation' && product.parcel_size !== 'email'}
+							{@const fabDays = typeof product.ship_days === 'number' ? product.ship_days : Number(product.min_days_notice) || 0}
+							{@const accent = customizations?.button_color || '#BC90A5'}
+							<div class="rounded-xl border px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${accent}; background-color: ${accent}12;`}>
+								{#if fabDays > 0}
+									<p>✂️ <b>Fabriqué sur mesure pour vous</b> : comptez <b>{fabDays} jour{fabDays > 1 ? 's' : ''} de fabrication</b>{product.parcel_size === 'pickup_only' ? ' avant le retrait' : ", puis l'envoi. Les articles d'une même commande partent ensemble"}.</p>
+								{:else}
+									<p>⚡ <b>Prêt à partir</b>{product.parcel_size === 'pickup_only' ? '' : ' : expédié sous 24 à 48 h'}.</p>
+								{/if}
+								{#if product.parcel_size !== 'pickup_only' && fabDays > 0}
+									<div class="mt-3 grid grid-cols-3 text-center text-[12px]">
+										<div class="border-t-4 px-1 pt-1.5" style={`border-color: ${accent};`}>✂️ Fabrication<br /><b>{fabDays} jour{fabDays > 1 ? 's' : ''}</b></div>
+										<div class="border-t-4 border-[#ffcc66] px-1 pt-1.5">📦 Envoi<br /><b>dès que c'est prêt</b></div>
+										<div class="border-t-4 border-[#9bc59b] px-1 pt-1.5">🏠 Chez vous<br /><b>2 à 3 jours après</b></div>
+									</div>
+								{/if}
+							</div>
+						{/if}
 						{#if product.deposit_percentage > 0 && product.deposit_percentage < 100}
 							<p
 								class="text-xs italic leading-relaxed text-neutral-500 sm:text-sm"
