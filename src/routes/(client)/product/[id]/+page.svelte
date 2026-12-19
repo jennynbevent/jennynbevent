@@ -316,25 +316,22 @@
 						>
 							{#if product.booking_type === 'reservation'}
 								{#if Number(product.max_reservation_days) > 0}Location de {product.max_reservation_days} jour{Number(product.max_reservation_days) > 1 ? 's' : ''} maximum{:else}Location à la journée{/if}
-							{:else if product.parcel_size === 'email'}
-								Temps de préparation minimum : {product.min_days_notice || 0} jours
 							{/if}
 						</p>
-						{#if product.booking_type !== 'reservation' && product.parcel_size !== 'email'}
+						{#if product.booking_type !== 'reservation'}
 							{@const fabDays = typeof product.ship_days === 'number' ? product.ship_days : Number(product.min_days_notice) || 0}
-							{@const accent = customizations?.button_color || '#BC90A5'}
-							<div class="rounded-xl border px-4 py-3 text-[13.5px] leading-snug text-[#6B4254]" style={`border-color: ${accent}; background-color: ${accent}12;`}>
-								{#if fabDays > 0}
-									<p>✂️ <b>Fabriqué sur mesure pour vous</b> : comptez <b>{fabDays} jour{fabDays > 1 ? 's' : ''} de fabrication</b>{product.parcel_size === 'pickup_only' ? ' avant le retrait' : ", puis l'envoi. Les articles d'une même commande partent ensemble"}.</p>
+							<div class="flex flex-wrap gap-2 text-[13.5px]">
+								{#if product.parcel_size === 'email'}
+									<span class="inline-flex items-center gap-1.5 rounded-full border border-[#e5dde0] bg-white px-3 py-1 text-neutral-600">✉️ Envoyé par e-mail sous 48 h</span>
 								{:else}
-									<p>⚡ <b>Prêt à partir</b>{product.parcel_size === 'pickup_only' ? '' : ' : expédié sous 24 à 48 h'}.</p>
-								{/if}
-								{#if product.parcel_size !== 'pickup_only' && fabDays > 0}
-									<div class="mt-3 grid grid-cols-3 text-center text-[12px]">
-										<div class="border-t-4 px-1 pt-1.5" style={`border-color: ${accent};`}>✂️ Fabrication<br /><b>{fabDays} jour{fabDays > 1 ? 's' : ''}</b></div>
-										<div class="border-t-4 border-[#ffcc66] px-1 pt-1.5">📦 Envoi<br /><b>dès que c'est prêt</b></div>
-										<div class="border-t-4 border-[#9bc59b] px-1 pt-1.5">🏠 Chez vous<br /><b>2 à 3 jours après</b></div>
-									</div>
+									{#if fabDays > 0}
+										<span class="inline-flex items-center gap-1.5 rounded-full bg-[#F3E8ED] px-3 py-1 font-semibold text-[#6B4254]">✂️ Délai de confection : {fabDays} jour{fabDays > 1 ? 's' : ''}</span>
+									{:else}
+										<span class="inline-flex items-center gap-1.5 rounded-full bg-[#eaf5ea] px-3 py-1 font-semibold text-[#3d6b3d]">⚡ Prêt à partir</span>
+									{/if}
+									<span class="inline-flex items-center gap-1.5 rounded-full border border-[#e5dde0] bg-white px-3 py-1 text-neutral-600">
+										{product.parcel_size === 'pickup_only' || !product.delivery_on ? '📍 Retrait uniquement' : '📍 Retrait ou 📦 livraison'}
+									</span>
 								{/if}
 							</div>
 						{/if}

@@ -1,3 +1,4 @@
+import { readDeliverySettings } from '$lib/delivery/settings';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { superValidate, fail, message, setError } from 'sveltekit-superforms';
@@ -142,10 +143,19 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 			}
 		}
 
+		// Livraison activée dans la boutique ? (étiquette « Retrait ou livraison »)
+		let deliveryOn = false;
+		try {
+			const { data: sd } = await (locals.supabaseServiceRole as any).from('shops').select('delivery_settings').eq('id', shopId).single();
+			deliveryOn = readDeliverySettings(sd?.delivery_settings).enabled;
+		} catch {
+			deliveryOn = false;
+		}
+
 		const dynamicSchema = createLocalDynamicSchema(customFields || []);
 		return {
 			shop,
-			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, parcel_size: parcelSize, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
+			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, parcel_size: parcelSize, delivery_on: deliveryOn, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
 			productImages,
 			customForm,
 			customFields: customFields || [],

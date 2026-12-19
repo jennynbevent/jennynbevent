@@ -206,13 +206,13 @@
 										{unavailableMap[item.productId] === 'soon' ? '⏳ Bientôt de retour' : 'Indisponible'} · retirez-le pour commander
 									</span>
 								{:else if item.mode === 'email' || (relaisOn && sizes[item.productId] === 'pickup_only')}
-								<span class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold {item.mode === 'email' ? 'bg-blue-50 text-blue-800' : 'bg-[#F3E6EA] text-[#7A4F60]'}">
-									{item.mode === 'email' ? '✉️ Par e-mail · sous 48 h' : '📍 Retrait uniquement'}
+								<span class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold {item.mode === 'email' ? 'border border-[#e5dde0] bg-white font-normal text-neutral-600' : 'bg-[#F3E6EA] text-[#7A4F60]'}">
+									{item.mode === 'email' ? '✉️ Envoyé par e-mail sous 48 h' : '📍 Retrait uniquement'}
 								</span>
 								{:else if isRelais}
 									{#if itemShipDays(item) > 0}
 										<span class="mt-1 inline-block rounded-full bg-[#F3E8ED] px-2.5 py-0.5 text-[12px] font-semibold text-[#6B4254]">
-											✂️ Fabrication sur mesure : {itemShipDays(item)} jour{itemShipDays(item) > 1 ? 's' : ''}
+											✂️ Délai de confection : {itemShipDays(item)} jour{itemShipDays(item) > 1 ? 's' : ''}
 										</span>
 									{:else}
 										<span class="mt-1 inline-block rounded-full bg-[#eaf5ea] px-2.5 py-0.5 text-[12px] font-semibold text-[#3d6b3d]">⚡ Prêt à partir</span>
@@ -313,7 +313,7 @@
 									<div class="rounded-xl border border-[#f3dc9a] bg-[#fffbea] px-4 py-3 text-[13.5px] leading-relaxed">
 										📦 <b>{shipItems.length > 1 ? `Vos ${shipItems.length} articles partent ensemble ${shipWhen}` : `Envoi prévu ${shipWhen}`}</b><br />
 										{#if longestItem && longestDays > 0}
-											{#if shipItems.length > 1}« {longestItem.name} » est <b>fabriqué sur mesure en {longestDays} jour{longestDays > 1 ? 's' : ''}</b> : nous attendons qu'il soit terminé pour tout vous envoyer en même temps.{:else}Votre article est <b>fabriqué sur mesure en {longestDays} jour{longestDays > 1 ? 's' : ''}</b>, puis expédié.{/if}<br />
+											{#if shipItems.length > 1}« {longestItem.name} » demande <b>{longestDays} jour{longestDays > 1 ? 's' : ''} de confection</b> : nous attendons qu'il soit terminé pour tout vous envoyer en même temps.{:else}Délai de confection : <b>{longestDays} jour{longestDays > 1 ? 's' : ''}</b>, puis expédition.{/if}<br />
 										{/if}
 										<span class="text-[12.5px] text-[#8a5a14]">Livraison ensuite en 2 à 3 jours environ. Vous recevez le numéro de suivi par e-mail (un par colis s'il y en a plusieurs). Livraison en France métropolitaine.</span>
 									</div>
