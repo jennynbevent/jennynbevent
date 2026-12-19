@@ -74,6 +74,10 @@
 		for (const st of ['to_verify', 'confirmed', 'ready', 'completed']) c[st] = cartGroupsAll.filter((g) => g.items.some((i: any) => i.status === st)).length;
 		return c;
 	})();
+	// Commande terminée (ou refusée) : bandeau vert + carte grisée (toujours cliquable)
+	const isDone = (st: string | null | undefined) => st === 'completed' || st === 'refused';
+	const DONECLS = "relative pt-7 opacity-60 hover:opacity-100 before:absolute before:inset-x-0 before:top-0 before:rounded-t-lg before:bg-[#dff0df] before:py-1 before:text-center before:text-xs before:font-semibold before:text-[#2f6b2f] before:content-['✅_Commande_terminée']";
+
 	function cartStatusText(o: any): string {
 		const sum = o.__sum;
 		const relais = o.__items.some((i: any) => i.is_relais);
@@ -423,7 +427,7 @@
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 						{#each ordersInGroup as order}
 							{#if order.__items}
-								<Card class="border-l-4 border-l-[#BC90A5] transition-shadow hover:shadow-md">
+								<Card class="border-l-4 border-l-[#BC90A5] transition hover:shadow-md {isDone(order.__sum.status) ? DONECLS : ''}">
 									<div class="cursor-pointer" on:click={() => viewOrder(order.id)} on:keydown={(e) => e.key === 'Enter' && viewOrder(order.id)} role="button" tabindex="0">
 										<CardHeader class="pb-3">
 											<div class="flex items-start justify-between gap-2">
@@ -457,7 +461,7 @@
 									</div>
 								</Card>
 							{:else}
-							<Card class="transition-shadow hover:shadow-md {order.cart_ref && (order.cart_size || 1) > 1 ? 'border-l-4 border-l-[#BC90A5]' : ''}">
+							<Card class="transition hover:shadow-md {order.cart_ref && (order.cart_size || 1) > 1 ? 'border-l-4 border-l-[#BC90A5]' : ''} {isDone(order.status) ? DONECLS : ''}">
 								<div
 									class="cursor-pointer"
 									on:click={() => viewOrder(order.id)}
