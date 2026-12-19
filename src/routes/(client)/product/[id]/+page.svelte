@@ -322,7 +322,7 @@
 							{@const fabDays = typeof product.ship_days === 'number' ? product.ship_days : Number(product.min_days_notice) || 0}
 							<div class="flex flex-wrap gap-2 text-[13.5px]">
 								{#if product.parcel_size === 'email'}
-									<span class="inline-flex items-center gap-1.5 rounded-full border border-[#e5dde0] bg-white px-3 py-1 text-neutral-600">✉️ Envoyé par e-mail sous 48 h</span>
+									<span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 font-semibold text-blue-800">✉️ Envoyé par e-mail sous 48 h</span>
 								{:else}
 									{#if fabDays > 0}
 										<span class="inline-flex items-center gap-1.5 rounded-full bg-[#F3E8ED] px-3 py-1 font-semibold text-[#6B4254]">✂️ Délai de confection : {fabDays} jour{fabDays > 1 ? 's' : ''}</span>

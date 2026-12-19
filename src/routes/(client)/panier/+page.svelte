@@ -206,7 +206,7 @@
 										{unavailableMap[item.productId] === 'soon' ? '⏳ Bientôt de retour' : 'Indisponible'} · retirez-le pour commander
 									</span>
 								{:else if item.mode === 'email' || (relaisOn && sizes[item.productId] === 'pickup_only')}
-								<span class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold {item.mode === 'email' ? 'border border-[#e5dde0] bg-white font-normal text-neutral-600' : 'bg-[#F3E6EA] text-[#7A4F60]'}">
+								<span class="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold {item.mode === 'email' ? 'bg-blue-50 text-blue-800' : 'bg-[#F3E6EA] text-[#7A4F60]'}">
 									{item.mode === 'email' ? '✉️ Envoyé par e-mail sous 48 h' : '📍 Retrait uniquement'}
 								</span>
 								{:else if isRelais}
