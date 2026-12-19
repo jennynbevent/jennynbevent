@@ -75,6 +75,10 @@
 		return c;
 	})();
 	// Commande terminée (ou refusée) : bandeau vert + carte grisée (toujours cliquable)
+	// Livraison : date d'envoi réelle si le colis est parti
+	const shippedOn = (o: any) => ((o.status === 'ready' || o.status === 'completed') && o.shipped_at ? o.shipped_at : null);
+	// À traiter : paiement à vérifier ou commande en cours
+	const isTodo = (st: string | null | undefined) => st === 'to_verify' || st === 'confirmed';
 	const isDone = (st: string | null | undefined) => st === 'completed' || st === 'refused';
 	const DONECLS = "relative pt-7 opacity-60 hover:opacity-100 before:absolute before:inset-x-0 before:top-0 before:rounded-t-lg before:bg-[#dff0df] before:py-1 before:text-center before:text-xs before:font-semibold before:text-[#2f6b2f] before:content-['✅_Commande_terminée']";
 
@@ -347,7 +351,7 @@
 	<!-- Section de filtres -->
 	<div class="space-y-4">
 		<div class="overflow-x-auto">
-			<div class="flex min-w-max gap-2 py-2 pb-4">
+			<div class="flex min-w-max gap-2 pb-4 pr-3 pt-3">
 				<!-- Filtre "Tout" -->
 				<Button
 					variant={selectedStatus === null ? 'default' : 'outline'}
@@ -362,18 +366,20 @@
 					variant={selectedStatus === 'to_verify' ? 'default' : 'outline'}
 					size="sm"
 					on:click={() => (selectedStatus = 'to_verify')}
-					class="whitespace-nowrap"
+					class="relative overflow-visible whitespace-nowrap"
 				>
 					Paiement à confirmer ({counts.to_verify || 0})
+					{#if counts.to_verify}<span class="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold leading-none text-white shadow ring-2 ring-[#f5f1ee]">{counts.to_verify}</span>{/if}
 				</Button>
 
 				<Button
 					variant={selectedStatus === 'confirmed' ? 'default' : 'outline'}
 					size="sm"
 					on:click={() => (selectedStatus = 'confirmed')}
-					class="whitespace-nowrap"
+					class="relative overflow-visible whitespace-nowrap"
 				>
 					En cours ({counts.confirmed})
+					{#if counts.confirmed}<span class="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1 text-[11px] font-bold leading-none text-white shadow ring-2 ring-[#f5f1ee]">{counts.confirmed}</span>{/if}
 				</Button>
 
 				<Button
@@ -427,7 +433,8 @@
 					<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 						{#each ordersInGroup as order}
 							{#if order.__items}
-								<Card class="border-l-4 border-l-[#BC90A5] transition hover:shadow-md {isDone(order.__sum.status) ? DONECLS : ''}">
+								<div class="relative">{#if isTodo(order.__sum.status)}<span class="absolute -right-1.5 -top-1.5 z-10 h-4 w-4 rounded-full ring-2 ring-[#f5f1ee] {order.__sum.status === 'to_verify' ? 'bg-red-500' : 'bg-orange-500'}" title="À traiter"></span>{/if}
+<Card class="border-l-4 border-l-[#BC90A5] transition hover:shadow-md {isDone(order.__sum.status) ? DONECLS : ''}">
 									<div class="cursor-pointer" on:click={() => viewOrder(order.id)} on:keydown={(e) => e.key === 'Enter' && viewOrder(order.id)} role="button" tabindex="0">
 										<CardHeader class="pb-3">
 											<div class="flex items-start justify-between gap-2">
@@ -460,8 +467,10 @@
 										</CardContent>
 									</div>
 								</Card>
+								</div>
 							{:else}
-							<Card class="transition hover:shadow-md {order.cart_ref && (order.cart_size || 1) > 1 ? 'border-l-4 border-l-[#BC90A5]' : ''} {isDone(order.status) ? DONECLS : ''}">
+							<div class="relative">{#if isTodo(order.status)}<span class="absolute -right-1.5 -top-1.5 z-10 h-4 w-4 rounded-full ring-2 ring-[#f5f1ee] {order.status === 'to_verify' ? 'bg-red-500' : 'bg-orange-500'}" title="À traiter"></span>{/if}
+<Card class="transition hover:shadow-md {order.cart_ref && (order.cart_size || 1) > 1 ? 'border-l-4 border-l-[#BC90A5]' : ''} {isDone(order.status) ? DONECLS : ''}">
 								<div
 									class="cursor-pointer"
 									on:click={() => viewOrder(order.id)}
@@ -526,9 +535,11 @@
 											>
 												<Calendar class="h-3 w-3" />
 												<span>
-													{order.pickup_date_end ? 'Réservation : ' : 'Récupération : '}
+													{order.pickup_date_end ? 'Location : ' : order.is_relais ? (shippedOn(order) ? 'Envoyée le ' : 'Envoi prévu : ') : 'Retrait : '}
 													<span class="font-medium text-foreground">
-														{#if order.pickup_date_end}
+														{#if order.is_relais && !order.pickup_date_end}
+															{formatDate(shippedOn(order) || order.pickup_date)}
+														{:else if order.pickup_date_end}
 															Du {formatDate(order.pickup_date)}{order.pickup_time ? ' à ' + order.pickup_time.substring(0, 5) : ''} au {formatDate(order.pickup_date_end)}{order.customization_data?.['Heure de restitution']?.value ? ' à ' + order.customization_data['Heure de restitution'].value : ''}
 														{:else}
 															{formatDate(order.pickup_date)}
@@ -559,6 +570,7 @@
 									</CardContent>
 								</div>
 							</Card>
+							</div>
 							{/if}
 						{/each}
 					</div>
