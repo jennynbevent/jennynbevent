@@ -252,16 +252,20 @@
 		</div>
 		<a
 			href="/dashboard/orders"
-			class="rounded-2xl border p-4 transition-colors {metrics.toVerifyCount > 0
+			class="rounded-2xl border p-4 transition-colors {metrics.toVerifyCount + (metrics.inProgressCount || 0) > 0
 				? 'border-[#BC90A5] bg-[#FBF3F6] hover:bg-[#F7EAF0]'
 				: 'border-[#EADDE1] bg-white hover:bg-[#FBF6F7]'}"
 		>
 			<div class="flex items-center justify-between text-xs text-[#7A6A70] sm:text-sm">
 				À traiter <BellRing class="h-4 w-4 text-[#BC90A5]" />
 			</div>
-			<div class="mt-2 text-2xl font-medium text-[#7A4F60] sm:text-3xl">{metrics.toVerifyCount}</div>
+			<div class="mt-2 text-2xl font-medium text-[#7A4F60] sm:text-3xl">{metrics.toVerifyCount + (metrics.inProgressCount || 0)}</div>
 			<div class="mt-1 text-xs text-[#9A8A90]">
-				{metrics.toVerifyCount > 1 ? 'commandes à vérifier' : 'commande à vérifier'}
+				{#if metrics.toVerifyCount + (metrics.inProgressCount || 0) === 0}
+					commande à vérifier
+				{:else}
+					{#if metrics.toVerifyCount}{metrics.toVerifyCount} paiement{metrics.toVerifyCount > 1 ? 's' : ''} à vérifier{/if}{#if metrics.toVerifyCount && metrics.inProgressCount} · {/if}{#if metrics.inProgressCount}{metrics.inProgressCount} en cours{/if}
+				{/if}
 			</div>
 		</a>
 	</div>

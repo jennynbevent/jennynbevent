@@ -94,11 +94,15 @@ export const load = async ({ locals, parent }) => {
         .eq('is_active', true);
 
     // Commandes à vérifier + 5 dernières commandes (avec le mode de remise)
-    const { count: toVerifyCount } = await (locals.supabase as any)
+    // À traiter = paiements à confirmer + commandes « En cours » (un panier compte pour une commande)
+    const { data: todoRows } = await (locals.supabase as any)
         .from('orders')
-        .select('id', { count: 'exact', head: true })
+        .select('id, status, cart_ref')
         .eq('shop_id', shop.id)
-        .eq('status', 'to_verify');
+        .in('status', ['to_verify', 'confirmed']);
+    const todoKeys = (st: string) => new Set(((todoRows || []) as any[]).filter((r) => r.status === st).map((r) => r.cart_ref || r.id)).size;
+    const toVerifyCount = todoKeys('to_verify');
+    const inProgressCount = todoKeys('confirmed');
 
     const { data: latestOrders, error: latestOrdersError } = await (locals.supabase as any)
         .from('orders')
@@ -172,6 +176,7 @@ export const load = async ({ locals, parent }) => {
             productsCount: productsCount ?? 0,
             recentOrders,
             toVerifyCount: toVerifyCount ?? 0,
+            inProgressCount: inProgressCount ?? 0,
             ordersCount: {
                 weekly: metrics?.weekly_count || 0,
                 monthly: metrics?.monthly_count || 0,
