@@ -498,6 +498,18 @@
 					<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 					<div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-0 md:p-6" on:click|self={crClose}>
 						<div class="relative flex h-full w-full flex-col overflow-hidden bg-white md:h-[min(620px,90vh)] md:max-w-[1000px] md:flex-row md:rounded-2xl md:shadow-2xl" role="dialog" aria-modal="true" aria-label={crCurrent.title || 'Réalisation'}>
+							<!-- En-tête (téléphone) : au-dessus de la photo -->
+							<div class="flex flex-none items-center gap-3 border-b px-5 py-3 md:hidden" style="border-color: rgba(0,0,0,0.08); padding-top: max(0.75rem, env(safe-area-inset-top));">
+								{#if igHandle}
+									<a href={igUrl} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3">
+										<span class="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-neutral-800"><Instagram class="h-[18px] w-[18px]" /></span>
+										<span class="text-[16px] font-semibold text-neutral-900">{igHandle.slice(1)}</span>
+									</a>
+								{:else}
+									<span class="serif text-[20px]">{shop.name}</span>
+								{/if}
+								<button type="button" on:click={crClose} class="ml-auto flex h-9 w-9 items-center justify-center rounded-full hover:bg-neutral-100" aria-label="Fermer"><X class="h-5 w-5" /></button>
+							</div>
 							<!-- Photo -->
 							<div class="relative flex h-[52vh] flex-none items-center justify-center bg-[#f3f0ec] md:h-auto md:flex-[1.2]">
 								<img src={crCurrent.image_url} alt={crCurrent.title || 'Réalisation Jnb event'} class="max-h-full max-w-full object-contain" />
@@ -508,7 +520,7 @@
 							</div>
 							<!-- Texte -->
 							<div class="flex min-h-0 flex-1 flex-col">
-								<div class="flex items-center gap-3 border-b px-6 py-4 md:py-5" style="border-color: rgba(0,0,0,0.08);">
+								<div class="hidden items-center gap-3 border-b px-6 py-4 md:flex md:py-5" style="border-color: rgba(0,0,0,0.08);">
 									{#if igHandle}
 										<a href={igUrl} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3">
 											<span class="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-neutral-800"><Instagram class="h-[18px] w-[18px]" /></span>
