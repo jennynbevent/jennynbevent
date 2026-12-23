@@ -396,10 +396,14 @@
 							</div>
 						</div>
 						{#if errorText}<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorText}</p>{/if}
+						{#if $page.data.shopPause}
+							<div class="rounded-xl bg-[#d9d2d5] px-4 py-3.5 text-center font-semibold text-[#6f6468]">Commandes fermées{$page.data.shopPause.untilLabel ? ` jusqu'au ${$page.data.shopPause.untilLabel}` : ' pour le moment'}</div>
+						{:else}
 						<button type="submit" disabled={!canOrder || sending} class="w-full rounded-xl px-6 py-3.5 font-medium shadow-sm disabled:opacity-50" style={buttonStyle}>
 							{sending ? 'Un instant…' : 'Commander'}
 						</button>
-						{#if !canOrder && items.length}
+						{/if}
+						{#if !canOrder && items.length && !$page.data.shopPause}
 							<p class="text-center text-xs text-neutral-500">
 								{blockedItems.length ? `Retirez « ${blockedItems[0].name} » (plus disponible pour le moment).` : !name.trim() || !/\S+@\S+\.\S+/.test(email) ? 'Indiquez votre nom et votre e-mail.' : isRelais ? (!addressOk ? 'Complétez l’adresse de livraison.' : 'Indiquez votre téléphone pour le livreur.') : !(pickupDate && (!needsSlot || pickupTime)) ? 'Choisissez la date et le créneau de retrait.' : 'Indiquez votre numéro de téléphone.'}
 							</p>

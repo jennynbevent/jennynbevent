@@ -34,11 +34,42 @@ function text(v: any): string | null {
 }
 
 /** Nombre de jours d'une location, du … au … inclus (21 → 23 = 3 jours) */
-export function rentalDays(start?: string | null, end?: string | null): number {
+/** Tolérance de retard par défaut (heures) avant de compter un jour de plus */
+export const RENTAL_TOLERANCE_DEFAULT = 2;
+
+/**
+ * Nombre de jours facturés : chaque tranche de 24 h commencée compte pour 1 jour
+ * (samedi 9 h → dimanche 9 h = 1 jour). La tolérance évite de compter un jour pour un petit retard.
+ * Sans heures : nombre de nuits (samedi → dimanche = 1 jour), minimum 1.
+ */
+export function rentalDays(start?: string | null, end?: string | null, pickupTime?: string | null, returnTime?: string | null, toleranceH = RENTAL_TOLERANCE_DEFAULT): number {
 	if (!start) return 0;
-	const s = new Date(String(start).slice(0, 10) + 'T12:00:00Z').getTime();
-	const e = new Date(String(end || start).slice(0, 10) + 'T12:00:00Z').getTime();
-	return Math.max(1, Math.round((e - s) / 86400000) + 1);
+	const d0 = String(start).slice(0, 10);
+	const d1 = String(end || start).slice(0, 10);
+	const hm = (t?: string | null) => {
+		const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+		return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+	};
+	const t0 = hm(pickupTime);
+	const t1 = hm(returnTime);
+	if (t0 && t1) {
+		const a = new Date(`${d0}T${t0}:00Z`).getTime();
+		const b = new Date(`${d1}T${t1}:00Z`).getTime();
+		const hours = (b - a) / 3600000;
+		if (!(hours > 0)) return 1;
+		return Math.max(1, Math.ceil((hours - Math.max(0, Number(toleranceH) || 0)) / 24 - 1e-9));
+	}
+	const nights = Math.round((new Date(d1 + 'T12:00:00Z').getTime() - new Date(d0 + 'T12:00:00Z').getTime()) / 86400000);
+	return Math.max(1, nights);
+}
+
+/** Durée en heures entre récupération et restitution (null si les heures manquent) */
+export function rentalHours(start?: string | null, end?: string | null, pickupTime?: string | null, returnTime?: string | null): number | null {
+	if (!start || !pickupTime || !returnTime) return null;
+	const a = new Date(`${String(start).slice(0, 10)}T${String(pickupTime).slice(0, 5)}:00Z`).getTime();
+	const b = new Date(`${String(end || start).slice(0, 10)}T${String(returnTime).slice(0, 5)}:00Z`).getTime();
+	const h = Math.round((b - a) / 3600000);
+	return Number.isFinite(h) && h > 0 ? h : null;
 }
 
 export function euro(n: number): string {

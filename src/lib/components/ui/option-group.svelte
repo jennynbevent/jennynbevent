@@ -5,7 +5,7 @@
 
 	export let fieldId: string;
 	export let fieldType: 'single-select' | 'multi-select' | 'quantity-tiers';
-	export let options: Array<{ label: string; price?: number }>;
+	export let options: Array<{ label: string; price?: number; disabled?: boolean }>;
 	export let selectedValues: string | string[] = '';
 
 	export let disabled: boolean = false;
@@ -66,10 +66,10 @@
 			<StyledRadio
 				name={fieldId}
 				value={option.label}
-				label={option.label}
+				label={option.disabled ? `${option.label} · indisponible pour le moment` : option.label}
 				price={option.price}
 				checked={isChecked}
-				{disabled}
+				disabled={disabled || !!option.disabled}
 				{required}
 				{customizations}
 				on:change={handleRadioChange}
@@ -81,10 +81,10 @@
 				Array.isArray(selectedValues) && selectedValues.includes(option.label)}
 			<StyledCheckbox
 				value={option.label}
-				label={option.label}
+				label={option.disabled ? `${option.label} · indisponible pour le moment` : option.label}
 				price={option.price}
 				checked={isChecked}
-				{disabled}
+				disabled={disabled || !!option.disabled}
 				required={false}
 				{customizations}
 				on:change={handleCheckboxChange}

@@ -1,6 +1,7 @@
 import type { LayoutServerLoad } from './$types';
 import { getSingleShop } from '$lib/shop';
 import { env } from '$env/dynamic/private';
+import { loadShopPause, isPaused, pauseDateLabel } from '$lib/shop/pause';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	try {
@@ -36,6 +37,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		]);
 
 		const customizations = customizationsResult.data;
+		const pause = await loadShopPause(locals.supabaseServiceRole as any, shop.id);
 		const policies = policiesResult.data;
 		// Mentions légales / confidentialité (colonnes ajoutées séparément : ignorées si absentes)
 		let legal: any = null;
@@ -75,7 +77,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 				background_image_url: null
 			},
 			hasPolicies,
-			policyLinks
+			policyLinks,
+			shopPause: isPaused(pause) ? { until: pause.until, untilLabel: pauseDateLabel(pause.until), message: pause.message } : null
 		};
 	} catch (error) {
 		console.error('Error loading client layout:', error);

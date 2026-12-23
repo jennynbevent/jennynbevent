@@ -17,6 +17,7 @@ import { policiesSchema } from './policies-schema';
 	import { Store, Palette, FileText, CreditCard, Bell, Truck, CircleHelp, Images } from 'lucide-svelte';
 	import CreationsForm from './creations-form.svelte';
 	import DeliveryForm from './delivery-form.svelte';
+	import PauseForm from './pause-form.svelte';
 	import HelpTab from './help-tab.svelte';
 	import PushNotifications from '$lib/components/push-notifications.svelte';
 	import { cn } from '$lib/utils';
@@ -121,6 +122,9 @@ import { policiesSchema } from './policies-schema';
 
 	<!-- Contenu selon l'onglet actif -->
 	{#if activeTab === 'info'}
+		<div class="mb-6">
+			<PauseForm pause={data.pause?.settings || { on: false, until: null, message: '' }} ready={data.pause?.ready !== false} />
+		</div>
 		<Card class="shadow-sm">
 			<CardHeader class="pb-6">
 				<div class="flex items-center space-x-4">

@@ -1,4 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
+import { shopIsPausedNow } from '$lib/shop/pause-server';
+import { PAUSED_ERROR } from '$lib/shop/pause';
 import type { PageServerLoad, Actions } from './$types';
 import type { CartData, CartLine } from '$lib/cart/server';
 import { readDeliverySettings, cartParcelSize, shippingFee, readShipAddress, pointAllowed } from '$lib/delivery/settings';
@@ -103,6 +105,7 @@ export const actions: Actions = {
 			relay = null;
 		}
 
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { error: PAUSED_ERROR });
 		if (!refs.length) return fail(400, { error: 'Votre panier est vide.' });
 		if (!name) return fail(400, { error: 'Merci d’indiquer votre nom.' });
 		if (!EMAIL_RE.test(email)) return fail(400, { error: 'Merci d’indiquer une adresse e-mail valide.' });

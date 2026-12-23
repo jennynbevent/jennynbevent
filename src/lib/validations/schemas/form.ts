@@ -31,7 +31,8 @@ export const formOptionSchema = z.object({
     label: z.string().min(1, 'Le libellé est requis').max(50, 'Max 50 caractères'),
     price: priceSchema,
     image_url: z.string().url().max(500).optional(),   // Photo du choix (facultative)
-    description: z.string().max(80, 'Max 80 caractères').optional() // Petite phrase sous le choix (facultative)
+    description: z.string().max(80, 'Max 80 caractères').optional(), // Petite phrase sous le choix (facultative)
+    disabled: z.boolean().optional() // Visible mais indisponible
 });
 
 // ===== 3. CHAMP DE FORMULAIRE (table form_fields) =====
@@ -59,7 +60,8 @@ export const customizationFieldSchema = z.object({
         label: z.string().min(1, 'Le libellé est requis').max(50, 'Max 50 caractères'),
         price: z.number().min(0, 'Le prix doit être positif').optional(),
         image_url: z.string().url().max(500).optional(),
-        description: z.string().max(80, 'Max 80 caractères').optional()
+        description: z.string().max(80, 'Max 80 caractères').optional(),
+        disabled: z.boolean().optional()
     })).optional().default([])
 });
 
@@ -95,7 +97,7 @@ export function createDynamicCustomizationSchema(fields: Array<{
     label: string;
     type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
     required: boolean;
-    options?: Array<{ label: string; price?: number; image_url?: string; description?: string }>;
+    options?: Array<{ label: string; price?: number; image_url?: string; description?: string; disabled?: boolean }>;
 }>) {
     const shape: Record<string, any> = {};
 
@@ -160,7 +162,7 @@ export function createDynamicCustomizationSchema(fields: Array<{
                 }
 
                 if (field.options && field.options.length > 0) {
-                    const validOptions = field.options.map(opt => opt.label);
+                    const validOptions = field.options.filter((opt: any) => !opt.disabled).map(opt => opt.label);
                     validator = validator.refine(
                         (val: string | undefined) => !val || validOptions.includes(val),
                         `Veuillez sélectionner une option valide pour ${field.label}`
@@ -177,7 +179,7 @@ export function createDynamicCustomizationSchema(fields: Array<{
                 }
 
                 if (field.options && field.options.length > 0) {
-                    const validOptions = field.options.map(opt => opt.label);
+                    const validOptions = field.options.filter((opt: any) => !opt.disabled).map(opt => opt.label);
                     validator = validator.refine(
                         (values: string[] | undefined) => !values || values.every(val => validOptions.includes(val)),
                         `Veuillez sélectionner des options valides pour ${field.label}`

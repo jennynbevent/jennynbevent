@@ -1,4 +1,6 @@
 import { error, redirect, fail } from '@sveltejs/kit';
+import { shopIsPausedNow } from '$lib/shop/pause-server';
+import { PAUSED_ERROR } from '$lib/shop/pause';
 import { checkStock, lineQuantity } from '$lib/stock/server';
 import type { PageServerLoad, Actions } from './$types';
 import { EmailService } from '$lib/services/email-service';
@@ -104,6 +106,7 @@ export const actions: Actions = {
 	// Paiement par carte : crée la page de paiement Stripe et renvoie son adresse
 	createStripeCheckoutSession: async ({ params, request, locals, url }) => {
 		if (!isStripeConfigured()) return fail(400, { success: false, error: 'Paiement par carte indisponible' });
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { success: false, error: PAUSED_ERROR });
 		const formData = await request.formData();
 		const orderRef = ((formData.get('orderRef') as string) || params.order_ref || '').trim();
 		// Stock : dernière vérification avant le paiement par carte
@@ -125,6 +128,7 @@ export const actions: Actions = {
 	},
 
 	confirmPayment: async ({ params, request, locals }) => {
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { success: false, error: PAUSED_ERROR });
 		const { order_ref } = params;
 		try {
 			const formData = await request.formData();

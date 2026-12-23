@@ -95,7 +95,7 @@
 			},
 			autoUpdateInput: true,
 			autoApply: true,
-			...(maxReservationDays > 0 ? { maxSpan: { days: maxReservationDays - 1 } } : {}),
+			...(maxReservationDays > 0 ? { maxSpan: { days: maxReservationDays } } : {}),
 			isInvalidDate,
 			opens: 'left' as const,
 		};
@@ -114,7 +114,8 @@
 					return;
 				}
 			}
-			if (maxReservationDays > 0 && durationDays > maxReservationDays) {
+			// Location comptée par 24 h : samedi → dimanche = 1 jour
+			if (maxReservationDays > 0 && Math.max(1, durationDays - 1) > maxReservationDays) {
 				dispatch('invalidRange', { message: `La location est limitée à ${maxReservationDays} jour(s) maximum.` });
 				return;
 			}

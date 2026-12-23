@@ -1,4 +1,6 @@
 import { readDeliverySettings } from '$lib/delivery/settings';
+import { shopIsPausedNow } from '$lib/shop/pause-server';
+import { PAUSED_ERROR } from '$lib/shop/pause';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { superValidate, fail, message, setError } from 'sveltekit-superforms';
@@ -6,7 +8,7 @@ import { zod } from 'sveltekit-superforms/adapters';
 import { createLocalDynamicSchema, createCartSchema } from './schema';
 import { buildSelectedOptions, totalWithOptions, optionLines, REMISE_EMAIL } from '$lib/cart/options';
 import { ErrorLogger } from '$lib/services/error-logging';
-import { RENTAL_KEYS, RENTAL_MODE_LABEL, RENTAL_QTY_KEY, RENTAL_ACTIVE_STATUSES, rentalDays, rentalUsage, rentalBlockedDays, rentalConflict, euro } from '$lib/utils/rental';
+import { RENTAL_KEYS, RENTAL_MODE_LABEL, RENTAL_QTY_KEY, RENTAL_ACTIVE_STATUSES, rentalDays, RENTAL_TOLERANCE_DEFAULT, rentalUsage, rentalBlockedDays, rentalConflict, euro } from '$lib/utils/rental';
 import { checkStock, lineQuantity } from '$lib/stock/server';
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
@@ -112,6 +114,11 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 				cautionAmount = Number(rent.caution_amount) || 0;
 			}
 		}
+		let rentalTolerance = RENTAL_TOLERANCE_DEFAULT;
+		{
+			const { data: tl, error: tlError } = await (locals.supabaseServiceRole as any).from('products').select('rental_tolerance_hours').eq('id', product.id).single();
+			if (!tlError && tl && tl.rental_tolerance_hours != null) rentalTolerance = Number(tl.rental_tolerance_hours);
+		}
 		// Disponibilité (Bientôt de retour / Indisponible) et délai d'envoi
 		let availability = 'available';
 		let shipDays: number | null = null;
@@ -155,7 +162,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 		const dynamicSchema = createLocalDynamicSchema(customFields || []);
 		return {
 			shop,
-			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, parcel_size: parcelSize, delivery_on: deliveryOn, max_reservation_days: maxReservationDays, caution_amount: cautionAmount },
+			product: { ...product, images: productImages, show_delivery_options: showDeliveryOptions, show_photo_upload: showPhotoUpload, availability, stock_low: stockLow, ship_days: shipDays, parcel_size: parcelSize, delivery_on: deliveryOn, max_reservation_days: maxReservationDays, caution_amount: cautionAmount, rental_tolerance_hours: rentalTolerance },
 			productImages,
 			customForm,
 			customFields: customFields || [],
@@ -211,6 +218,7 @@ export const actions: Actions = {
 
 		const form = await superValidate(formData, zod(createCartSchema(customFields)), { id: 'cart' });
 		if (!form.valid) return fail(400, { form });
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { form, error: PAUSED_ERROR });
 
 		if (product.availability && product.availability !== 'available') {
 			return fail(400, { form, error: 'Cet article n’est pas disponible à la commande pour le moment.' });
@@ -321,6 +329,8 @@ export const actions: Actions = {
 					.eq('id', product.id)
 					.single();
 				if (!rentError && rent) Object.assign(product, rent);
+				const { data: tl, error: tlError } = await (locals.supabaseServiceRole as any).from('products').select('rental_tolerance_hours').eq('id', product.id).single();
+				if (!tlError && tl) Object.assign(product, tl);
 				const { data: ru, error: ruError } = await (locals.supabaseServiceRole as any)
 					.from('products')
 					.select('rental_units, rental_buffer_days')
@@ -352,6 +362,10 @@ export const actions: Actions = {
 			const dynamicSchema = createLocalDynamicSchema(customFields);
 			const form = await superValidate(formData, zod(dynamicSchema));
 			if (!form.valid) return fail(400, { form });
+			if (await shopIsPausedNow(locals.supabaseServiceRole as any)) {
+				setError(form, '', PAUSED_ERROR);
+				return fail(400, { form, error: PAUSED_ERROR });
+			}
 
 			const {
 				customer_name,
@@ -399,7 +413,8 @@ export const actions: Actions = {
 					return fail(400, { form });
 				}
 				const maxDays = (product as any).max_reservation_days ?? 0;
-				if (maxDays > 0 && rentalDays(pickup_date, pickup_date_end) > maxDays) {
+				const tol = (product as any).rental_tolerance_hours ?? RENTAL_TOLERANCE_DEFAULT;
+				if (maxDays > 0 && rentalDays(pickup_date, pickup_date_end, pickup_time, return_time, tol) > maxDays) {
 					setError(form, '', `La location est limitée à ${maxDays} jour(s) maximum.`);
 					return fail(400, { form });
 				}
@@ -528,7 +543,7 @@ export const actions: Actions = {
 
 			// Location : prix par jour × nombre de jours + infos (restitution, caution, solde en espèces)
 			const isRental = bookingType === 'reservation';
-			const days = isRental ? rentalDays(pickup_date, pickup_date_end) : 1;
+			const days = isRental ? rentalDays(pickup_date, pickup_date_end, pickup_time, return_time, (product as any).rental_tolerance_hours ?? RENTAL_TOLERANCE_DEFAULT) : 1;
 			const rentQty = isRental ? Math.max(1, Math.floor(Number(rental_qty) || 1)) : 1;
 			let totalPrice = (product.base_price || 0) * days * rentQty;
 			Object.values(selectedOptions).forEach((val: any) => {

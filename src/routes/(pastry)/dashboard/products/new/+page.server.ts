@@ -71,7 +71,7 @@ export const actions: Actions = {
         }
 
         // Extraire les données validées
-        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, max_reservation_days, caution_amount, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, track_stock, stock_quantity, stock_alert, rental_units, rental_buffer_days, return_reminder, customizationFields } = form.data;
+        const { name, description, base_price, category_id, min_days_notice, deposit_percentage, booking_type, min_reservation_days, max_reservation_days, caution_amount, show_delivery_options, show_photo_upload, parcel_size, ship_days, availability, track_stock, stock_quantity, stock_alert, rental_units, rental_buffer_days, return_reminder, rental_tolerance_hours, customizationFields } = form.data;
 
         // Récupérer toutes les images depuis formData
         const imageFiles: File[] = [];
@@ -159,6 +159,7 @@ export const actions: Actions = {
                 rental_units: booking_type === 'reservation' ? Math.max(1, Number(rental_units) || 1) : 1,
                 rental_buffer_days: booking_type === 'reservation' ? Math.max(0, Number(rental_buffer_days) || 0) : 0,
                 return_reminder: booking_type === 'reservation' ? !!return_reminder : false,
+                rental_tolerance_hours: Math.max(0, Math.min(12, Number(rental_tolerance_hours ?? 2))),
                 parcel_size: parcel_size || 'medium'
                 })
                 .select()

@@ -12,7 +12,7 @@
 		label: string;
 		type: FieldType;
 		required: boolean;
-		options: Array<{ label: string; price: number; image_url?: string; description?: string }>;
+		options: Array<{ label: string; price: number; image_url?: string; description?: string; disabled?: boolean }>;
 	}
 
 	export interface CustomizationFormBuilderProps {
@@ -142,7 +142,7 @@
 	function updateOption(
 		fieldId: string,
 		optionIndex: number,
-		updates: { label?: string; price?: number; image_url?: string; description?: string },
+		updates: { label?: string; price?: number; image_url?: string; description?: string; disabled?: boolean },
 	) {
 		const newFields = fields.map((field) =>
 			field.id === fieldId
@@ -534,6 +534,10 @@
 														placeholder="Petite phrase sous le choix (facultatif) — ex : Carte de table · nude"
 														class="mt-1.5 w-full rounded-md border border-gray-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
 													/>
+																									<label class="mt-1.5 inline-flex cursor-pointer items-center gap-2 text-xs text-gray-600">
+														<input type="checkbox" checked={!!option.disabled} on:change={(e) => updateOption(field.id, optionIndex, { disabled: e.currentTarget.checked ? true : undefined })} class="h-3.5 w-3.5" />
+														Indisponible <span class="text-gray-400">(visible mais grisé pour le client)</span>
+													</label>
 												{/if}
 											</div>
 											<div class="flex items-center gap-2">

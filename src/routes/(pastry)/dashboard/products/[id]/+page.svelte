@@ -67,6 +67,7 @@
 			rental_units: product?.rental_units ?? 1,
 			rental_buffer_days: product?.rental_buffer_days ?? 0,
 			return_reminder: !!product?.return_reminder,
+			rental_tolerance_hours: product?.rental_tolerance_hours ?? 2,
 			image_url: product?.image_url,
 			images: productImages,
 			customizationFields: customizationFields,

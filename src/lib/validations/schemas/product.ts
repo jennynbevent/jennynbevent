@@ -80,6 +80,10 @@ export const productBaseSchema = z.object({
         z.number().int('Nombre entier').min(0, 'Minimum 0').max(60, 'Maximum 60')
     ).default(0),
     return_reminder: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.boolean()).default(false),
+    rental_tolerance_hours: z.preprocess(
+        (val) => (val === '' || val === undefined || val === null || (typeof val === 'number' && Number.isNaN(val)) ? 2 : typeof val === 'string' ? parseInt(val, 10) : val),
+        z.number().int().min(0).max(12)
+    ).default(2),
     // Gestion de stock (articles en quantité limitée)
     track_stock: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.boolean()).default(false),
     stock_quantity: z.preprocess(
@@ -143,6 +147,7 @@ export const updateProductSchema = productBaseSchema.pick({
     rental_units: true,
     rental_buffer_days: true,
     return_reminder: true,
+    rental_tolerance_hours: true,
     stock_quantity: true,
     stock_alert: true
 });

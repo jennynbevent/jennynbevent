@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { hasDeposit, amountDueNow } from '$lib/utils/deposit';
-	import { rentalDays, rentalBlockedDays, rentalConflict } from '$lib/utils/rental';
+	import { rentalDays, rentalHours, RENTAL_TOLERANCE_DEFAULT, rentalBlockedDays, rentalConflict } from '$lib/utils/rental';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import * as Form from '$lib/components/ui/form';
@@ -117,7 +117,9 @@
 	let dateRangeError = '';
 
 	// Location : prix par jour × nombre de jours (du … au … inclus)
-	$: rentalDayCount = isReservation && $formData.pickup_date ? rentalDays($formData.pickup_date, $formData.pickup_date_end || $formData.pickup_date) : 1;
+	$: rentalTol = product?.rental_tolerance_hours ?? RENTAL_TOLERANCE_DEFAULT;
+	$: rentalDayCount = isReservation && $formData.pickup_date ? rentalDays($formData.pickup_date, $formData.pickup_date_end || $formData.pickup_date, $formData.pickup_time, $formData.return_time, rentalTol) : 1;
+	$: rentalHourCount = isReservation ? rentalHours($formData.pickup_date, $formData.pickup_date_end || $formData.pickup_date, $formData.pickup_time, $formData.return_time) : null;
 	$: maxRentalDays = Number(product?.max_reservation_days) || 0;
 	$: cautionAmount = Number(product?.caution_amount) || 0;
 	$: rentalMissing = !isReservation
@@ -936,6 +938,12 @@
 						</div>
 					{/if}
 					{#if isReservation}
+						{#if rentalHourCount}
+							<div class="flex items-center justify-between gap-2">
+								<span class="font-semibold text-neutral-700" style="font-weight: 600;">Durée :</span>
+								<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>{rentalHourCount} h = {rentalDayCount} jour{rentalDayCount > 1 ? 's' : ''}</span>
+							</div>
+						{/if}
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-semibold text-neutral-700" style="font-weight: 600;">Prix :</span>
 							<span class="text-right text-neutral-900 whitespace-nowrap" style={customStyles.textStyle}>
@@ -1098,7 +1106,10 @@
 		{#if rentalMissing && $page.url.searchParams.get('preview') !== 'true'}
 			<p class="text-center text-sm text-neutral-500">{rentalMissing}</p>
 		{/if}
-		<div class="flex gap-2">
+		{#if $page.data.shopPause && $page.url.searchParams.get('preview') !== 'true'}
+			<div class="rounded-xl bg-[#d9d2d5] px-4 py-3 text-center font-semibold text-[#6f6468]">Commandes fermées{$page.data.shopPause.untilLabel ? ` jusqu'au ${$page.data.shopPause.untilLabel}` : ' pour le moment'}</div>
+		{/if}
+		<div class="flex gap-2" class:hidden={!!$page.data.shopPause}>
 			{#if $page.url.searchParams.get('preview') !== 'true'}
 				<Button
 					type="submit"

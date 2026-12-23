@@ -128,6 +128,7 @@
 		$formData.rental_units = initialData.rental_units ?? 1;
 		$formData.rental_buffer_days = initialData.rental_buffer_days ?? 0;
 		$formData.return_reminder = !!initialData.return_reminder;
+		$formData.rental_tolerance_hours = initialData.rental_tolerance_hours ?? 2;
 		$formData.parcel_size = initialData.parcel_size || 'medium';
 		// Charger les images existantes
 		if (initialData.images && Array.isArray(initialData.images)) {
@@ -791,7 +792,7 @@
 							/>
 						</Form.Control>
 						<Form.FieldErrors />
-						<Form.Description>Le client ne pourra pas choisir plus de jours dans le calendrier. Il paie le prix par jour × le nombre de jours (du 21 au 23 = 3 jours). 0 = sans limite.</Form.Description>
+						<Form.Description>Le client ne pourra pas choisir plus de jours dans le calendrier. Il paie le prix par jour × le nombre de tranches de 24 h (samedi 9 h → dimanche 9 h = 1 jour). 0 = sans limite.</Form.Description>
 					</Form.Field>
 					<Form.Field {form} name="caution_amount">
 						<Form.Control let:attrs>
@@ -824,6 +825,19 @@
 						</Form.Control>
 						<Form.FieldErrors />
 						<Form.Description>Temps pour récupérer et nettoyer le matériel avant le client suivant. 0 = aucun.</Form.Description>
+					</Form.Field>
+					<Form.Field {form} name="rental_tolerance_hours">
+						<Form.Control let:attrs>
+							<Form.Label>Tolérance de retard au retour</Form.Label>
+							<select {...attrs} bind:value={$formData.rental_tolerance_hours} class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+								<option value={0}>0 h (strict)</option>
+								<option value={1}>1 h</option>
+								<option value={2}>2 h</option>
+								<option value={3}>3 h</option>
+							</select>
+						</Form.Control>
+						<Form.FieldErrors />
+						<Form.Description>Le prix se compte par tranches de 24 h (samedi 9 h → dimanche 9 h = 1 jour). Avec 2 h de tolérance, un retour le dimanche à 11 h compte toujours 1 jour.</Form.Description>
 					</Form.Field>
 					<label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">
 						<input type="checkbox" bind:checked={$formData.return_reminder} class="mt-0.5 h-4 w-4" />

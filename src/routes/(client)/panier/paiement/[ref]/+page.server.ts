@@ -1,4 +1,6 @@
 import { error, redirect, fail } from '@sveltejs/kit';
+import { shopIsPausedNow } from '$lib/shop/pause-server';
+import { PAUSED_ERROR } from '$lib/shop/pause';
 import type { PageServerLoad, Actions } from './$types';
 import { isStripeConfigured, createCartCheckout, finalizeStripeSession } from '$lib/stripe/shop-payments';
 import { loadPendingCart, finalizeCart, emailLines } from '$lib/cart/server';
@@ -75,6 +77,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 export const actions: Actions = {
 	card: async ({ params, locals, url }) => {
 		if (!isStripeConfigured()) return fail(400, { error: 'Paiement par carte indisponible' });
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { error: PAUSED_ERROR });
 		// Stock : dernière vérification avant le paiement par carte
 		const pendingCart = await loadPendingCart(locals.supabaseServiceRole as any, params.ref);
 		if (pendingCart) {
@@ -95,6 +98,7 @@ export const actions: Actions = {
 	manual: async ({ params, locals, request }) => {
 		const provider = String((await request.formData()).get('provider') || '');
 		if (!['paypal', 'wero', 'revolut'].includes(provider)) return fail(400, { error: 'Moyen de paiement invalide' });
+		if (await shopIsPausedNow(locals.supabaseServiceRole as any)) return fail(400, { error: PAUSED_ERROR });
 		const cart = await loadPendingCart(locals.supabaseServiceRole as any, params.ref);
 		if (!cart) {
 			const id = await firstOrderOfCart(locals, params.ref);

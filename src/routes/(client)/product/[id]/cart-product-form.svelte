@@ -24,7 +24,7 @@
 		label: string;
 		type: 'short-text' | 'long-text' | 'number' | 'single-select' | 'multi-select' | 'quantity-tiers';
 		required: boolean;
-		options?: Array<{ label: string; price?: number; image_url?: string; description?: string }>;
+		options?: Array<{ label: string; price?: number; image_url?: string; description?: string; disabled?: boolean }>;
 	}>;
 	export let customizations: any;
 
@@ -333,7 +333,9 @@
 
 		{#if errorText}<p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorText}</p>{/if}
 
-		{#if $page.url.searchParams.get('preview') !== 'true'}
+		{#if $page.data.shopPause && $page.url.searchParams.get('preview') !== 'true'}
+			<div class="rounded-xl bg-[#d9d2d5] px-4 py-3 text-center font-semibold text-[#6f6468]">Commandes fermées{$page.data.shopPause.untilLabel ? ` jusqu'au ${$page.data.shopPause.untilLabel}` : ' pour le moment'}</div>
+		{:else if $page.url.searchParams.get('preview') !== 'true'}
 			<div class="flex gap-2">
 				<Button type="submit" variant="outline" disabled={$submitting} on:click={() => (intent = 'add')} class="flex-1 rounded-xl border" style={outlineStyle}>
 					{$submitting && intent === 'add' ? 'Ajout…' : 'Ajouter au panier'}
@@ -404,7 +406,7 @@
 							{#each openField.options || [] as opt}
 								{@const cur = $formData.customization_data?.[openField.id]}
 								{@const isSel = openField.type === 'multi-select' ? Array.isArray(cur) && cur.includes(opt.label) : cur === opt.label}
-								<button type="button" class="flex w-full items-center gap-3 rounded-2xl border px-4 text-left text-[15px] {opt.image_url ? 'py-2.5' : 'py-4'}" style={isSel ? `border-color: ${buttonColor}; border-width: 1.5px; background-color: ${buttonColor}12;` : 'border-color: rgba(0,0,0,0.1);'} on:click={() => openField && (openField.type === 'multi-select' ? toggleMulti(openField.id, opt.label) : setValue(openField.id, opt.label))}>
+								<button type="button" disabled={!!opt.disabled} aria-disabled={!!opt.disabled} class="flex w-full items-center gap-3 rounded-2xl border px-4 text-left text-[15px] {opt.image_url ? 'py-2.5' : 'py-4'} {opt.disabled ? 'cursor-not-allowed bg-[#f6f4f5] opacity-60' : ''}" style={isSel && !opt.disabled ? `border-color: ${buttonColor}; border-width: 1.5px; background-color: ${buttonColor}12;` : 'border-color: rgba(0,0,0,0.1);'} on:click={() => openField && !opt.disabled && (openField.type === 'multi-select' ? toggleMulti(openField.id, opt.label) : setValue(openField.id, opt.label))}>
 									{#if openField.type === 'multi-select'}
 										<span class="flex h-5 w-5 flex-none items-center justify-center rounded border" style={isSel ? `background-color: ${buttonColor}; border-color: ${buttonColor}; color: white;` : 'border-color: #cfc6c9;'}>{#if isSel}<Check class="h-3.5 w-3.5" strokeWidth={3} />{/if}</span>
 									{/if}
@@ -415,7 +417,7 @@
 										<span class="block font-semibold text-neutral-900">{opt.label}</span>
 										{#if opt.description}<span class="mt-0.5 block text-[13px] text-neutral-500">{opt.description}</span>{/if}
 									</span>
-									{#if opt.price && opt.price > 0}<span class="text-neutral-600">+{formatEuro(opt.price)}</span>{/if}
+									{#if opt.disabled}<span class="flex-none rounded-full bg-neutral-200 px-2.5 py-0.5 text-[12px] text-neutral-500">Indisponible pour le moment</span>{:else if opt.price && opt.price > 0}<span class="text-neutral-600">+{formatEuro(opt.price)}</span>{/if}
 									{#if isSel && openField.type === 'single-select'}<Check class="h-5 w-5" strokeWidth={2} style={`color: ${buttonColor};`} />{/if}
 								</button>
 							{/each}

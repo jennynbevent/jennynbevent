@@ -14,6 +14,7 @@ import { verifyShopOwnership } from '$lib/auth';
 import { setError } from 'sveltekit-superforms';
 import { isStripeConfigured, stripeMode } from '$lib/stripe/shop-payments';
 import { readDeliverySettings } from '$lib/delivery/settings';
+import { readPause } from '$lib/shop/pause';
 
 /** Ordre des catégories de la boutique */
 async function loadLayout(supabase: any, shopId: string) {
@@ -161,6 +162,10 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
         }),
         permissions,
         layout: await loadLayout(locals.supabase, permissions.shopId),
+        pause: await (async () => {
+            const { data: d, error: pErr } = await (locals.supabase as any).from('shops').select('shop_pause').eq('id', permissions.shopId).single();
+            return { settings: readPause(pErr ? null : d?.shop_pause), ready: !pErr };
+        })(),
         delivery: await (async () => {
             const { data: d, error: dErr } = await (locals.supabase as any)
                 .from('shops')
@@ -1132,6 +1137,22 @@ export const actions: Actions = {
             return fail(500, { error: "Impossible d'enregistrer. La mise à jour de la base (SQL) a-t-elle bien été faite ?" });
         }
         return { success: true, delivery: settings };
+    },
+
+    // Boutique en pause (articles visibles, commandes fermées)
+    updatePause: async ({ request, locals }) => {
+        const { user } = await locals.safeGetSession();
+        if (!user) return fail(401, { error: 'Non autorisé' });
+        const { data: shop } = await (locals.supabase as any).from('shops').select('id').eq('profile_id', user.id).single();
+        if (!shop) return fail(403, { error: 'Boutique introuvable' });
+        const fd = await request.formData();
+        const pause = readPause({ on: fd.get('on') === 'on', until: String(fd.get('until') || '') || null, message: String(fd.get('message') || '').trim() });
+        const { error: upErr } = await (locals.supabaseServiceRole as any).from('shops').update({ shop_pause: pause }).eq('id', shop.id);
+        if (upErr) {
+            console.error('[updatePause]', upErr);
+            return fail(500, { error: "Impossible d'enregistrer. Le SQL « pause » a-t-il bien été lancé ?" });
+        }
+        return { success: true, pause };
     },
 
     // Paiement par carte (Stripe) : activer / désactiver
