@@ -68,7 +68,8 @@ export async function buildInvoiceData(admin: any, shopId: string, orderId: stri
 		shippingFee += fee;
 		if (r.shipping_relay) relay = r.shipping_relay;
 		if (r.shipped_at && (!shippedAt || r.shipped_at > shippedAt)) shippedAt = r.shipped_at;
-		const amount = r2((Number(r.total_amount) || 0) - fee);
+		// total_amount = prix de l'article seul ; la livraison est à part (shipping_fee)
+		const amount = r2(Number(r.total_amount) || 0);
 		const cd = (r.customization_data || {}) as Record<string, any>;
 		const q = parseQty(cd);
 		const shown: Record<string, any> = {};
@@ -78,8 +79,9 @@ export async function buildInvoiceData(admin: any, shopId: string, orderId: stri
 		else lines.push({ name: r.product_name || 'Article', details, qty: 1, unit: amount, total: amount });
 	}
 
-	const total = r2(rows.reduce((t, r) => t + (Number(r.total_amount) || 0), 0));
-	const paid = r2(rows.reduce((t, r) => t + (r.paid_amount != null ? Number(r.paid_amount) : Number(r.total_amount) || 0), 0));
+	const lineTotal = (r: any) => (Number(r.total_amount) || 0) + (Number(r.shipping_fee) || 0);
+	const total = r2(rows.reduce((t, r) => t + lineTotal(r), 0));
+	const paid = r2(rows.reduce((t, r) => t + (r.paid_amount != null ? Number(r.paid_amount) : lineTotal(r)), 0));
 	const address: string[] = [];
 	if (relay && relay.kind !== 'point') {
 		if (relay.address) address.push(String(relay.address));
