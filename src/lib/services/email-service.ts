@@ -39,6 +39,7 @@ import { MarketingCampaignEmail } from '$lib/emails/marketing-campaign';
 import type { OrderEmailExtras } from '$lib/emails/order-extras';
 import { sendPushToAll, euros, pathOf } from '$lib/push';
 import { CartCustomerEmail, ParcelShippedEmail, ParcelArrivedEmail, CartOwnerEmail, type CartEmailData } from '$lib/emails/cart';
+import { InvoiceEmail } from '$lib/emails/invoice';
 import { ContactMessageNotificationEmail, ContactMessageCopyEmail, ContactReplyEmail } from '$lib/emails/contact-message';
 
 export class EmailService {
@@ -939,6 +940,23 @@ export class EmailService {
             html: ParcelShippedEmail(d),
         });
         if (error) console.error('[EmailService] colis en route:', error);
+        return { success: !error };
+    }
+
+    /** Facture en PDF envoyée au client (bouton « Envoyer au client » du tableau de bord) */
+    static async sendInvoice(to: string, d: Parameters<typeof InvoiceEmail>[0] & { pdf: Uint8Array }) {
+        const resend = getResend();
+        if (!resend) return { success: false };
+        const { pdf, ...rest } = d;
+        const { error } = await resend.emails.send({
+            from: `Jnb event <contact@jennynbevent.com>`,
+            to,
+            replyTo: 'contact@jennynbevent.com',
+            subject: `Votre facture ${d.number} – Jnb event`,
+            html: InvoiceEmail(rest),
+            attachments: [{ filename: `Facture-${d.number}.pdf`, content: Buffer.from(pdf) }],
+        });
+        if (error) console.error('[EmailService] facture:', error);
         return { success: !error };
     }
 

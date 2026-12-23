@@ -32,6 +32,8 @@
 		StickyNote,
 		Trash2,
 		FileText,
+		Download,
+		Mail,
 	} from 'lucide-svelte';
 
 	// Données de la page
@@ -47,6 +49,11 @@
 		isPending,
 		printFile: sentPrintFile,
 	} = $page.data);
+	$: invoice = $page.data.invoice as { number: string; sent_at: string | null; sent_to: string | null } | null;
+	$: canInvoice = !!$page.data.canInvoice;
+	let invoiceBusy = false;
+	let invoiceError = '';
+	let invoiceConfirm = false;
 	$: cart = $page.data.cart as { ref: string; total: number; items: Array<{ id: string; name: string; price: number; status: string; mode: string }> } | null;
 	$: isReservationProduct = product?.booking_type === 'reservation';
 	$: shipping = $page.data.shipping as {
@@ -472,7 +479,7 @@
 <div class="container mx-auto space-y-6 p-3 md:p-6">
 	<!-- En-tête avec bouton retour -->
 	<div
-		class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+		class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
 	>
 		<!-- Bouton retour - toujours en premier -->
 		<Button variant="ghost" on:click={goBack} class="gap-2 self-start">
@@ -484,7 +491,7 @@
 		<div
 			class="flex flex-col gap-3 sm:flex-1 sm:flex-row sm:items-center sm:justify-center sm:gap-4"
 		>
-			<h1 class="text-center text-2xl font-bold sm:text-left sm:text-3xl">
+			<h1 class="text-center text-2xl font-bold sm:whitespace-nowrap sm:text-left sm:text-3xl">
 				Détails de la commande {order.id.slice(0, 8)}
 			</h1>
 			<div class="flex justify-center sm:justify-start">
@@ -497,7 +504,50 @@
 				</Badge>
 			</div>
 		</div>
+
+		<!-- Facture (réservée à la boutique) -->
+		{#if invoice || canInvoice}
+			<div class="flex flex-col items-stretch gap-2 sm:ml-auto sm:items-end">
+				<div class="flex gap-2">
+					{#if invoice}
+						<a href="/dashboard/orders/{order.id}/facture" target="_blank" rel="noopener" class="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border-2 border-[#7A4F60] bg-white px-3 py-2 text-sm font-bold text-[#7A4F60] hover:bg-[#FBF6F8] sm:flex-none">
+							<Download class="h-4 w-4" /> <span>Facture<span class="hidden sm:inline">&nbsp;{invoice.number}</span></span>
+						</a>
+						<button type="button" on:click={() => { invoiceError = ''; invoiceConfirm = true; }} class="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border-2 border-[#7A4F60] px-3 py-2 text-sm font-bold sm:flex-none {invoice.sent_at ? 'bg-white text-[#7A4F60] hover:bg-[#FBF6F8]' : 'bg-[#7A4F60] text-white hover:opacity-90'}">
+							<Mail class="h-4 w-4" /> <span>{invoice.sent_at ? 'Renvoyer' : 'Envoyer'}<span class="hidden sm:inline">{invoice.sent_at ? '' : ' au client'}</span></span>
+						</button>
+					{:else}
+						<form method="POST" action="?/createInvoice" use:enhance={() => { invoiceBusy = true; invoiceError = ''; return async ({ result, update }) => { invoiceBusy = false; if (result.type === 'failure') invoiceError = String(result.data?.invoiceError || 'Erreur'); await update({ reset: false }); }; }}>
+							<input type="hidden" name="shopId" value={shop.id} />
+							<button type="submit" disabled={invoiceBusy} class="inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#7A4F60] bg-white px-3 py-2 text-sm font-bold text-[#7A4F60] hover:bg-[#FBF6F8] disabled:opacity-60">
+								<FileText class="h-4 w-4" /> {invoiceBusy ? 'Création…' : 'Créer la facture'}
+							</button>
+						</form>
+					{/if}
+				</div>
+				{#if invoice?.sent_at}
+					<span class="inline-flex items-center gap-1.5 self-center rounded-full bg-[#eaf5ea] px-3 py-1 text-xs font-semibold text-[#2f6b2f] sm:self-end">✓ Facture envoyée le {new Date(invoice.sent_at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })} à {invoice.sent_to}</span>
+				{/if}
+				{#if invoiceError}<span class="text-sm text-red-700">{invoiceError}</span>{/if}
+			</div>
+		{/if}
 	</div>
+
+	{#if invoiceConfirm && invoice}
+		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+		<div class="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" on:click|self={() => (invoiceConfirm = false)}>
+			<div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" role="dialog" aria-modal="true">
+				<p class="text-lg font-bold">Envoyer la facture {invoice.number} ?</p>
+				<p class="mt-2 text-sm text-neutral-600">Le client la recevra en PDF à l'adresse :<br /><b class="text-neutral-900">{order.customer_email}</b></p>
+				{#if invoiceError}<p class="mt-3 rounded-md bg-red-50 p-2 text-sm text-red-700">{invoiceError}</p>{/if}
+				<form method="POST" action="?/sendInvoice" class="mt-5 flex justify-end gap-2" use:enhance={() => { invoiceBusy = true; invoiceError = ''; return async ({ result, update }) => { invoiceBusy = false; if (result.type === 'failure') { invoiceError = String(result.data?.invoiceError || 'Erreur'); } else { invoiceConfirm = false; await update({ reset: false }); } }; }}>
+					<input type="hidden" name="shopId" value={shop.id} />
+					<button type="button" on:click={() => (invoiceConfirm = false)} class="rounded-lg border px-4 py-2 text-sm font-semibold text-neutral-600">Annuler</button>
+					<button type="submit" disabled={invoiceBusy} class="rounded-lg bg-[#7A4F60] px-4 py-2 text-sm font-bold text-white disabled:opacity-60">{invoiceBusy ? 'Envoi…' : 'Envoyer'}</button>
+				</form>
+			</div>
+		</div>
+	{/if}
 
 	<!-- Messages d'erreur/succès -->
 	{#if page.form?.error}

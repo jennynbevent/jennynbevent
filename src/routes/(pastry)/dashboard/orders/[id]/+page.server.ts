@@ -18,6 +18,8 @@ import { getShopColorFromShopId } from '$lib/emails/helpers';
 import { amountDueNow } from '$lib/utils/deposit';
 import { buildOrderEmailExtras } from '$lib/emails/order-extras';
 import { isOwnPrintFileUrl, fetchPrintFile } from '$lib/cloudinary';
+import { findInvoice, createInvoiceFor, invoicePdf } from '$lib/invoices/server';
+import { euroPdf, dateFr } from '$lib/invoices/pdf';
 
 
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
@@ -305,7 +307,14 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
             }
         );
 
+        // Facture (réservée à la boutique)
+        const inv = await findInvoice(locals.supabaseServiceRole, permissions.shopId, params.id);
+        const invoice = inv ? { number: inv.number, sent_at: inv.sent_at, sent_to: inv.sent_to } : null;
+        const canInvoice = ['confirmed', 'ready', 'completed'].includes(String(order.status));
+
         return {
+            invoice,
+            canInvoice,
             order,
             shop: shopWithId,
             product,
@@ -1391,6 +1400,51 @@ export const actions: Actions = {
 
     // Marquer une commande comme terminée
     // Colissimo : colis déposé → « Expédiée » + e-mail avec le n° de suivi
+    // Facture : créer (numéro suivant) — réservée à la boutique
+    createInvoice: async ({ request, params, locals }) => {
+        const shopId = String((await request.formData()).get('shopId') || '');
+        const { session } = await locals.safeGetSession();
+        if (!session?.user || !shopId) return fail(401, { invoiceError: 'Non autorisé' });
+        if (!(await verifyShopOwnership(session.user.id, shopId, locals.supabase))) return fail(403, { invoiceError: 'Accès non autorisé' });
+        const { data: o } = await (locals.supabaseServiceRole as any).from('orders').select('status').eq('id', params.id).eq('shop_id', shopId).maybeSingle();
+        if (!o || !['confirmed', 'ready', 'completed'].includes(String(o.status))) return fail(400, { invoiceError: 'La facture se crée une fois la commande payée.' });
+        const res = await createInvoiceFor(locals.supabaseServiceRole, shopId, params.id);
+        if (res.error) return fail(400, { invoiceError: res.error });
+        return { invoiceCreated: res.invoice?.number };
+    },
+
+    // Facture : l'envoyer au client par e-mail (PDF joint)
+    sendInvoice: async ({ request, params, locals, fetch, url }) => {
+        const shopId = String((await request.formData()).get('shopId') || '');
+        const { session } = await locals.safeGetSession();
+        if (!session?.user || !shopId) return fail(401, { invoiceError: 'Non autorisé' });
+        if (!(await verifyShopOwnership(session.user.id, shopId, locals.supabase))) return fail(403, { invoiceError: 'Accès non autorisé' });
+        const admin = locals.supabaseServiceRole as any;
+        const inv = await findInvoice(admin, shopId, params.id);
+        if (!inv) return fail(400, { invoiceError: 'Crée d’abord la facture.' });
+        const to = inv.data?.client?.email;
+        if (!to) return fail(400, { invoiceError: 'Pas d’adresse e-mail pour ce client.' });
+        try {
+            const pdf = await invoicePdf(inv, fetch);
+            const shopColor = await getShopColorFromShopId(admin, shopId);
+            const res = await EmailService.sendInvoice(to, {
+                customerName: inv.data.client.name,
+                number: inv.number,
+                total: euroPdf(inv.data.total),
+                paidOn: dateFr(inv.data.paidAt),
+                logoUrl: `${PUBLIC_SITE_URL || url.origin}/icons/jnb-512.png`,
+                shopColor,
+                pdf,
+            });
+            if (!res.success) return fail(500, { invoiceError: 'L’e-mail n’a pas pu partir. Réessaie dans un instant.' });
+        } catch (e) {
+            console.error('[facture] envoi:', e);
+            return fail(500, { invoiceError: 'L’e-mail n’a pas pu partir. Réessaie dans un instant.' });
+        }
+        await admin.from('invoices').update({ sent_at: new Date().toISOString(), sent_to: to }).eq('id', inv.id);
+        return { invoiceSent: to };
+    },
+
     markShipped: async ({ request, params, locals }) => {
         const formData = await request.formData();
         const shopId = String(formData.get('shopId') || '');
